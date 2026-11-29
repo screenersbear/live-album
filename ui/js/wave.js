@@ -1,5 +1,5 @@
 /* The show as one strip: the shape of the sound, coloured by what each track is, with every cut marked. */
-const WAVE_COLORS = { song: "#0A4FD6", banter: "#FFAFAB", crowd: "#313D45", other: "rgba(49,61,69,.3)" };
+const WAVE_COLORS = { song: "#13803F", banter: "#B87A00", crowd: "#313D45", other: "rgba(49,61,69,.3)" };
 
 function drawWave(canvas, job, playhead, focusCut) {
   const ratio = window.devicePixelRatio || 1;
@@ -32,11 +32,20 @@ function drawWave(canvas, job, playhead, focusCut) {
   job.tracks.forEach((tr, i) => {
     if (i === 0) return;
     const x = Math.round(tr.start / dur * width) + 0.5;
-    g.strokeStyle = i === focusCut ? "#0A4FD6" : "#313D45";
+    g.strokeStyle = i === focusCut ? "#13803F" : "#313D45";
     g.lineWidth = i === focusCut ? 2 : 1;
     g.beginPath(); g.moveTo(x, 0); g.lineTo(x, height - 14); g.stroke();
     g.fillStyle = g.strokeStyle;
     g.beginPath(); g.moveTo(x - 4, 0); g.lineTo(x + 4, 0); g.lineTo(x, 6); g.fill();
+  });
+  // Where one part of a joined show ends and the next begins.
+  (job.joins || []).forEach((j) => {
+    const x = Math.round(j.at / dur * width) + 0.5;
+    g.strokeStyle = "#313D45"; g.lineWidth = 1; g.setLineDash([1, 3]);
+    g.beginPath(); g.moveTo(x, 10); g.lineTo(x, height - 14); g.stroke();
+    g.setLineDash([]);
+    g.fillStyle = "#313D45";
+    g.fillText(`Part ${j.part}`, Math.min(x + 4, width - 44), 18);
   });
   // Time marks along the bottom.
   g.fillStyle = "rgba(49,61,69,.62)";
@@ -47,7 +56,7 @@ function drawWave(canvas, job, playhead, focusCut) {
   }
   if (playhead != null) {
     const x = Math.round(playhead / dur * width) + 0.5;
-    g.strokeStyle = "#0A4FD6"; g.lineWidth = 1.5; g.setLineDash([3, 3]);
+    g.strokeStyle = "#13803F"; g.lineWidth = 1.5; g.setLineDash([3, 3]);
     g.beginPath(); g.moveTo(x, 0); g.lineTo(x, height - 14); g.stroke();
     g.setLineDash([]);
   }

@@ -28,6 +28,36 @@ def read_page(url):
     return _meta(info)
 
 
+HIDDEN = ("[private video]", "[deleted video]", "[unavailable video]")
+
+
+def playlist(url):
+    """When a link is a playlist, its title and videos in order; otherwise None.
+    Private and deleted videos are left out and counted, since they can't be pulled."""
+    options = {"quiet": True, "no_warnings": True, "skip_download": True, "noplaylist": False,
+               "extract_flat": "in_playlist"}
+    with _ydl(options) as ydl:
+        info = ydl.extract_info(url, download=False)
+    if info.get("_type") not in ("playlist", "multi_video"):
+        return None
+    entries, hidden = [], 0
+    for e in info.get("entries") or []:
+        title = (e.get("title") or "").strip()
+        link = e.get("url") or e.get("webpage_url")
+        if not link or title.lower() in HIDDEN:
+            hidden += 1
+            continue
+        if not link.startswith("http") and e.get("ie_key") == "Youtube":
+            link = "https://www.youtube.com/watch?v=" + link
+        entries.append({"url": link, "title": title or f"Video {len(entries) + 1}",
+                        "duration": float(e.get("duration") or 0)})
+    if len(entries) < 2:
+        return None
+    single = url if ("v=" in url or "youtu.be/" in url) else None
+    return {"title": info.get("title") or "", "uploader": info.get("uploader") or info.get("channel") or "",
+            "entries": entries, "hidden": hidden, "single": single}
+
+
 def download_audio(url, folder, progress=None, should_stop=None):
     """Save the best audio stream into `folder`. Returns (path, meta)."""
     folder = Path(folder)

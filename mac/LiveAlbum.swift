@@ -18,21 +18,26 @@ final class DropWebView: WKWebView {
     }
     required init?(coder: NSCoder) { fatalError("not used") }
 
-    private func dropped(_ info: NSDraggingInfo) -> String? {
+    /// Every file (not folders) or link being dropped, in the order Finder gives them. Several = parts of one show.
+    private func dropped(_ info: NSDraggingInfo) -> [String] {
         let board = info.draggingPasteboard
-        let files = board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]
-        if let file = files?.first {
+        let files = (board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
+        let paths = files.compactMap { file -> String? in
             var isDir: ObjCBool = false
             FileManager.default.fileExists(atPath: file.path, isDirectory: &isDir)
             return isDir.boolValue ? nil : file.path
         }
-        if let links = board.readObjects(forClasses: [NSURL.self], options: nil) as? [URL],
-           let link = links.first(where: { $0.scheme == "https" || $0.scheme == "http" }) {
-            return link.absoluteString
+        if !paths.isEmpty { return paths.sorted { $0.localizedStandardCompare($1) == .orderedAscending } }
+        if let links = board.readObjects(forClasses: [NSURL.self], options: nil) as? [URL] {
+            let web = links.filter { $0.scheme == "https" || $0.scheme == "http" }.map { $0.absoluteString }
+            if !web.isEmpty { return web }
         }
-        if let text = board.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines),
-           text.hasPrefix("http") { return text }
-        return nil
+        if let text = board.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines) {
+            let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
+            let web = lines.filter { $0.hasPrefix("http") }
+            if !web.isEmpty { return web }
+        }
+        return []
     }
 
     private func zone(_ on: Bool) {
@@ -41,18 +46,19 @@ final class DropWebView: WKWebView {
     }
 
     override func draggingEntered(_ info: NSDraggingInfo) -> NSDragOperation {
-        let ok = dropped(info) != nil
+        let ok = !dropped(info).isEmpty
         zone(ok)
         return ok ? .copy : []
     }
-    override func draggingUpdated(_ info: NSDraggingInfo) -> NSDragOperation { dropped(info) == nil ? [] : .copy }
+    override func draggingUpdated(_ info: NSDraggingInfo) -> NSDragOperation { dropped(info).isEmpty ? [] : .copy }
     override func draggingExited(_ info: NSDraggingInfo?) { zone(false) }
     override func performDragOperation(_ info: NSDraggingInfo) -> Bool {
-        guard let what = dropped(info),
-              let data = try? JSONSerialization.data(withJSONObject: [what]),
+        let what = dropped(info)
+        guard !what.isEmpty,
+              let data = try? JSONSerialization.data(withJSONObject: what),
               let json = String(data: data, encoding: .utf8) else { return false }
         zone(false)
-        evaluateJavaScript("window.liveAlbumDrop(\(json)[0])")
+        evaluateJavaScript("window.liveAlbumDrop(\(json))")
         return true
     }
 }

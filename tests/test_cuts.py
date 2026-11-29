@@ -13,6 +13,7 @@ SHOWS = [
     ("festival", 3, "libopus"),   # 2-second applause gap, cheering over a start, talk over a last chord
     ("festival", 11, "aac"),
     ("festival", 5, "pcm"),       # lossless source
+    ("club", 7, "pcm"),           # a long fade into silence before the crowd (once cut 0.2 s early)
 ]
 
 

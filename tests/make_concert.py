@@ -156,7 +156,7 @@ def build(out_dir, seed=7, layout="club"):
 
 def as_video(wav, out, codec="libopus", bitrate="160k"):
     """The same show as a video file, like one downloaded from a video site."""
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=0x0A4FD6:s=640x360:r=5",
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=0x13803F:s=640x360:r=5",
                     "-i", str(wav), "-shortest", "-c:v", "libx264", "-preset", "ultrafast", "-tune", "stillimage",
                     "-c:a", codec, "-b:a", bitrate, str(out)], check=True)
     return out

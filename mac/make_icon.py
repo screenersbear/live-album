@@ -1,4 +1,4 @@
-"""Draw the Live Album icon: a cobalt record with one track pulled out of it as a salmon wedge.
+"""Draw the Live Album icon: a print-green record with one track pulled out of it as a mango wedge.
 
 Read twice, it is a record and a cut: one slice of the show lifted out on its own.
 Pure Python and numpy, no design tools.
@@ -12,8 +12,8 @@ import zlib
 
 import numpy as np
 
-COBALT = (0x0A, 0x4F, 0xD6)
-SALMON = (0xFF, 0xAF, 0xAB)
+GREEN = (0x13, 0x80, 0x3F)
+MANGO = (0xFF, 0xD1, 0x00)
 PAPER = (0xFA, 0xFA, 0xF7)
 
 
@@ -47,10 +47,10 @@ def draw(size):
     hole = r < (0.05 if size >= 64 else 0.07)
     grooves = (np.abs(r - radius * 0.72) < 0.006) & disc & (size >= 128)
     rgba = np.zeros((n, n, 4), dtype=np.float32)
-    rgba[disc] = (*COBALT, 255)
-    rgba[grooves] = (0x2A, 0x68, 0xE0, 255)
+    rgba[disc] = (*GREEN, 255)
+    rgba[grooves] = (0x1E, 0x9A, 0x50, 255)   # a lighter green groove
     rgba[hole] = (*PAPER, 255)
-    rgba[track] = (*SALMON, 255)
+    rgba[track] = (*MANGO, 255)
     small = rgba.reshape(size, scale, size, scale, 4).mean(axis=(1, 3))
     alpha = small[..., 3:4] / 255.0
     colour = np.where(alpha > 0, small[..., :3] / np.maximum(alpha, 1e-6), 0)

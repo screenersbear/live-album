@@ -72,6 +72,8 @@ def _bitrate(stream, fmt, audio_count, has_video):
 def describe(info):
     """One plain line about the source, like "Opus, 48 kHz, about 160 kb/s"."""
     parts = [info["codec_name"], f"{info['sample_rate'] / 1000:g} kHz"]
+    if info.get("parts", 1) > 1:
+        parts.insert(0, f"{info['parts']} parts joined")
     if info["lossless"] and info["bits"]:
         parts.append(f"{info['bits']}-bit")
     if info["bitrate"] and not info["lossless"]:

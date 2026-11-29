@@ -29,6 +29,19 @@ function doneScreen(job) {
     const out = await act(another, () => api("/api/clear", {}), "Ready for the next show");
     if (out) { LA.draft = {}; LA.view = null; LA.playhead = null; render(out); }
   });
+  // One album per playlist video: the next one is a press away.
+  const queue = job.queue || [];
+  const qi = job.queue_info || {};
+  let next = null;
+  if (queue.length) {
+    next = el("button", { class: "ring go", type: "button" }, `Next video (${(qi.at || 1) + 1} of ${qi.total || queue.length + 1})`);
+    next.addEventListener("click", async () => {
+      const out = await act(next, () => api("/api/start", { sources: [queue[0].url], queue: queue.slice(1),
+        queue_info: { ...qi, at: (qi.at || 1) + 1 } }), `Starting ${queue[0].title}`);
+      if (out) { LA.draft = {}; LA.view = null; LA.playhead = null; render(out); }
+    });
+    show.classList.remove("go");
+  }
   const minutes = Math.max(1, Math.round(r.seconds / 60));
   const results = el("ul", { class: "results" }, r.checks.map((c) =>
     el("li", {}, el("span", { class: c.ok ? "pass" : "bad" }, icon(c.ok ? "check" : "look")),
@@ -41,7 +54,9 @@ function doneScreen(job) {
       el("div", {}, el("p", { class: "caps" }, "Pressed"), el("h1", {}, job.album.album || "Your album"),
         el("p", {}, bad.length ? `${bad.length} file${bad.length > 1 ? "s" : ""} to look at. The rest passed.`
           : "Every file passed the quality check.")),
-      el("div", { class: "btn-row" }, show, another)),
+      el("div", { class: "btn-row" }, show, next || another)),
+    next ? el("p", { class: "next-up" }, `Next in ${qi.title || "the playlist"}: ${queue[0].title}. ` +
+      `${queue.length} more to go.`) : null,
     el("div", { class: "summary" },
       el("div", {}, el("b", {}, String(r.tracks)), el("span", { class: "soft" }, "tracks")),
       el("div", {}, el("b", {}, r.formats.length ? String(r.formats.length) : "0"), el("span", { class: "soft" }, r.formats.join(" · "))),

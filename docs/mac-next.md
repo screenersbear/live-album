@@ -4,7 +4,7 @@ The cloud tests cover the engine end to end on test shows built from real record
 clapping, a room murmur), as Opus, AAC and lossless sources. These need your Mac, your ears or the open web.
 
 1. **Setup.** Double-click `Setup.command`. It should finish with "Done. Live Album is in your Applications folder" and open the app
-   with the cobalt record icon in the Dock.
+   with the green record icon in the Dock.
 2. **A real show from a file.** Drop one of your concert videos on the window. On the setlist screen, play
    every cut with "Listen to the cut". Note any that clip a note or let two songs touch.
 3. **A real show from a link.** Paste a full-concert link from a video site. It should pull the sound, read
@@ -22,3 +22,11 @@ clapping, a room murmur), as Opus, AAC and lossless sources. These need your Mac
 10. **For the brain.** With shakusky's brain installed, the For the brain panel should list five switches,
     all on. Move a cut, then look in `~/Library/Application Support/shakusky-brain/connected/live-album/`
     for `actions.jsonl`. Switch a kind off and check nothing new of that kind is written.
+11. **A show in parts.** Drop two or three videos of one concert on the window together (or use "Pick files"
+    and pick several). They should list in name order as parts, with Up and Remove. "Join 3 parts" should make
+    one setlist, with "Part 2" lines on the strip and a note on any song that runs across a join.
+12. **Links as parts.** Paste a link, press "Add as a part", paste the next one, then "Join 2 parts".
+13. **A real YouTube playlist.** Paste a playlist link. It should ask "One album from the whole playlist" or
+    "One album per video" and list the videos. Try one of each: one album, then one per video with
+    "Next video" on the last screen.
+

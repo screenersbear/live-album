@@ -10,7 +10,12 @@ DATE = re.compile(r"\b((19|20)\d\d)[-./ ](\d\d?)[-./ ](\d\d?)\b|\b(\d\d?)[-./](\
 YEAR = re.compile(r"\b(19[5-9]\d|20[0-4]\d)\b")
 
 
+PART = re.compile(r"[\[(]\s*(part|pt\.?)?\s*\d+\s*(/|of)\s*\d+\s*[\])]|\b(part|pt\.?)\s*\d+(\s*(/|of)\s*\d+)?\b",
+                  re.I)
+
+
 def _clean(text):
+    text = re.sub(r"[\[(]\s*[\])]", " ", PART.sub(" ", text))
     text = re.sub(r"[\[(][^\])]*(full|hd|4k|1080|official|pro.?shot|audio)[^\])]*[\])]", " ", text, flags=re.I)
     return re.sub(r"\s{2,}", " ", text).strip(" -–|·:")
 

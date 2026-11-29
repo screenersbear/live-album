@@ -42,8 +42,13 @@ def candidates(work, tracks, video=None, thumbnail=None):
     if thumbnail and Path(thumbnail).exists():
         out += _add(folder, "thumb", thumbnail, None, "The page's picture")
     if video:
+        # One video, or a show joined from parts: [(from_seconds, to_seconds, video or None)].
+        pieces = video if isinstance(video, list) else [(0.0, float("inf"), video)]
         for i, t in enumerate(shot_times(tracks)):
-            out += _add(folder, f"shot{i + 1}", video, t, "A shot from the video")
+            for start, end, source in pieces:
+                if source and start <= t < end:
+                    out += _add(folder, f"shot{i + 1}", source, t - start, "A shot from the video")
+                    break
     return out
 
 

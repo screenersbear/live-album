@@ -1,10 +1,11 @@
 /* Which screen to show, and keeping it current while the engine works. */
-const WORKING = ["fetch", "copy", "listen", "cuts", "covers", "cool"];
+const WORKING = ["read", "fetch", "join", "copy", "listen", "cuts", "covers", "cool"];
 const PRESSING = ["press", "tags", "check"];
 let pollTimer = null;
 
 function screenFor(job) {
   if (!job || job.stage === "idle") return "drop";
+  if (job.stage === "choose") return "choose";
   if (WORKING.includes(job.stage)) return "working";
   if (PRESSING.includes(job.stage)) return "pressing";
   if (job.stage === "setlist") return LA.view === "sleeve" ? "sleeve" : "setlist";
@@ -19,7 +20,7 @@ function render(job) {
   LA.screen = screen;
   const main = document.getElementById("screen");
   const build = { drop: dropScreen, working: workingScreen, pressing: pressingScreen, setlist: setlistScreen,
-    sleeve: sleeveScreen, done: doneScreen, failed: failedScreen }[screen];
+    sleeve: sleeveScreen, done: doneScreen, failed: failedScreen, choose: chooseScreen }[screen];
   main.replaceChildren(build(job));
   clearTimeout(pollTimer);
   if (screen === "working" || screen === "pressing") pollTimer = setTimeout(refresh, 700);

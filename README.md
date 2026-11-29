@@ -10,6 +10,15 @@ A Mac app that turns a concert video into an album. Drop in a video file or past
 6. writes titles, track numbers, album, artist, genre, date and cover art,
 7. checks every file against the source and writes the result to `Quality check.txt` in the album folder.
 
+**A show in parts.** When one concert is spread across a few videos or files, add each as a part (or drop
+them together) and they're joined in order into one album. If a part repeats the end of the one before, the
+repeat is found by its sound and left out. A song that runs across a join is never cut there; it's marked so
+you can listen at the join.
+
+**A playlist.** Paste a YouTube playlist link and it asks once: one album from the whole playlist (suggested),
+or one album per video, one after another. You can untick videos you don't want. Private and deleted videos
+are counted and left out.
+
 Everything runs on this Mac with free tools: ffmpeg, yt-dlp, LAME, FLAC, mutagen and Google's free YAMNet
 sound model. No Apple Music, no accounts, nothing uploaded.
 

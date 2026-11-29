@@ -11,6 +11,8 @@ from .onset import ENV, envelope
 
 def quietest(samples, lo, hi, prefer_late=0.0):
     """The quietest 50 ms between two times. prefer_late > 0 leans toward the later end."""
+    if hi <= lo:
+        return lo
     env, e0 = envelope(samples, lo, hi)
     if len(env) < 5:
         return (lo + hi) / 2
@@ -22,11 +24,14 @@ def quietest(samples, lo, hi, prefer_late=0.0):
 def tail_end(samples, t, limit):
     """Where a song's last ringing note has died away: the level falls to the room's floor, or a new
     sound (applause, a voice) lifts it again. The sound model stops hearing music before the ring ends."""
-    env, e0 = envelope(samples, t, min(limit, t + 8.0))
+    # The room's floor is judged over a longer stretch than the search, so a long fade that fills the
+    # first seconds isn't taken for the floor itself.
+    env, e0 = envelope(samples, t, min(limit, t + 20.0))
     if len(env) < 10:
         return t
     smooth = np.convolve(env, np.ones(5) / 5, mode="same")
-    floor = np.percentile(smooth, 15)
+    floor = np.percentile(smooth, 5)
+    smooth = smooth[: int(8.0 / ENV)]
     low = smooth[0]
     for i, value in enumerate(smooth):
         if value <= floor + 1.5 or value > low + 6:
@@ -85,8 +90,12 @@ def place(tracks, listen_path, master, rate, channels):
                 # The applause stays with the song before: cut late in the gap, at its quietest.
                 cut = quietest(samples, lo + max(0.3, 0.4 * (hi - lo)), hi, prefer_late=1.5)
         else:
+            # Near where the model heard the change, but never before the last note has died away.
             target = nxt["start"]
-            cut = quietest(samples, max(lo, target - 1.0), min(hi, target + 0.3)) if hi > lo else target
+            a, b = max(lo, target - 1.0), min(hi, target + 0.3)
+            if b - a < 0.25:
+                b = min(hi, a + 1.0)
+            cut = quietest(samples, a, b) if b - a >= 0.05 else max(lo, min(hi, target))
         sample = zero_crossing(master, rate, channels, cut)
         prev["end"] = nxt["start"] = sample / rate
         nxt["start_sample"] = sample

@@ -46,7 +46,9 @@ def suggest(info):
         "mp3": {"on": True, "mode": "v0", "custom": "", "rate": mp3_rate(rate), "why": mp3_why},
         "original": {"on": False, "available": lossy and info["codec"] in ORIGINAL_EXT,
                      "ext": ORIGINAL_EXT.get(info["codec"], ""),
-                     "why": f"The {info['codec_name']} sound exactly as it came, not re-encoded. Cut to within 20 ms."},
+                     "why": (f"Only for a show from one source. This one is joined from {info['parts']} parts."
+                             if info.get("parts", 1) > 1 else
+                             f"The {info['codec_name']} sound exactly as it came, not re-encoded. Cut to within 20 ms.")},
     }
 
 

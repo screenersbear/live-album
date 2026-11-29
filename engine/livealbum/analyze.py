@@ -1,17 +1,21 @@
 """From a source file to a first setlist: working copies, listening, songs and gaps, exact cuts, titles."""
 from pathlib import Path
 
-from . import cutpoint, extract, listen, probe, seams, segment, setlist, waveform
+from . import cutpoint, extract, joins, listen, probe, seams, segment, setlist, waveform
 from .extract import wav_info
 
 
-def analyze(source, meta, work, settings=None, progress=None, should_stop=None, pause=None):
+def analyze(source, meta, work, settings=None, progress=None, should_stop=None, pause=None, joined=None):
+    """`joined` = (master, info, joins) when the show was put together from several parts (joins.combine)."""
     work = Path(work)
     work.mkdir(parents=True, exist_ok=True)
     report = progress or (lambda stage, fraction=None: None)
-    info = probe.probe(source)
-    report("copy", 0.0)
-    master = extract.make_master(source, info, work, lambda f: report("copy", f))
+    if joined:
+        master, info, seams_at = joined
+    else:
+        info, seams_at = probe.probe(source), []
+        report("copy", 0.0)
+        master = extract.make_master(source, info, work, lambda f: report("copy", f))
     rate, channels, frames_total = wav_info(master)
     duration = frames_total / rate
     listen_path = extract.make_listen(master, work)
@@ -19,7 +23,7 @@ def analyze(source, meta, work, settings=None, progress=None, should_stop=None, 
     report("listen", 0.0)
     frames = listen.listen(listen_path, lambda f: report("listen", f), should_stop, pause)
     report("cuts", 0.0)
-    listed = setlist.from_page(meta)
+    listed = meta.get("listed") if meta.get("listed") is not None else setlist.from_page(meta)
     hints = [t for t, title in listed if t is not None and setlist.is_song_title(title)]
     min_song = (settings or {}).get("min_song", segment.DEFAULTS["min_song"])
 
@@ -30,12 +34,13 @@ def analyze(source, meta, work, settings=None, progress=None, should_stop=None, 
     tracks = segment.plan(frames, duration, settings, find_seams)
     cutpoint.place(tracks, listen_path, master, rate, channels)
     placed = setlist.match_titles(tracks, listed)
+    joins.mark(tracks, seams_at)
     name_tracks(tracks)
     report("cuts", 1.0)
     return {
         "source": str(source), "info": info, "about": probe.describe(info), "rate": rate, "channels": channels,
         "frames": frames_total, "duration": duration, "peak": top, "master": str(master), "listen": str(listen_path),
-        "tracks": tracks, "listener": frames.how, "titles_from_page": placed, "listed": len(listed),
+        "tracks": tracks, "joins": seams_at, "listener": frames.how, "titles_from_page": placed, "listed": len(listed),
         "peaks": waveform.peaks(listen_path), "scores": waveform.score_strip(frames),
     }
 

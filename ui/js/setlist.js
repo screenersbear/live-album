@@ -88,7 +88,8 @@ function setlistScreen(job) {
     stamp(`Spot set at ${clock(LA.playhead)}`);
   });
   const legend = el("div", { class: "legend" }, ["song", "banter", "crowd", "other"].map((k) =>
-    el("span", {}, el("i", { class: `swatch sw-${k}` }), TYPE_WORDS[k])));
+    el("span", {}, el("i", { class: `swatch sw-${k}` }), TYPE_WORDS[k])),
+    (job.joins || []).length ? el("span", {}, el("i", { class: "swatch sw-join" }), "Join") : null);
   const notes = [];
   if (job.titles_from_page) notes.push(`${job.titles_from_page} titles came from the video's page.`);
   if (job.listener === "simple") notes.push("Listened with the simple ear, so check the cuts closely.");

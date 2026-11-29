@@ -6,6 +6,7 @@ Every request carries the secret token from that line, so no other app or websit
 import json
 import os
 import platform
+import re
 import secrets
 import subprocess
 import sys
@@ -15,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 from . import brain as brain_mod
-from . import extract, jobs, settings
+from . import extract, fetch, jobs, settings
 
 UI = os.environ.get("LIVEALBUM_UI") or os.path.join(os.path.dirname(__file__), "..", "..", "ui")
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml",
@@ -45,12 +46,17 @@ def _choose(kind):
     if platform.system() != "Darwin":
         return None
     prompts = {
-        "video": 'POSIX path of (choose file with prompt "Pick a concert video or recording")',
+        "video": 'set picked to choose file with prompt "Pick a concert video or recording, or several parts of one '
+                 'show" with multiple selections allowed\nset out to ""\nrepeat with f in picked\n'
+                 'set out to out & POSIX path of f & linefeed\nend repeat\nreturn out',
         "picture": 'POSIX path of (choose file with prompt "Pick a cover picture" of type {"public.image"})',
         "folder": 'POSIX path of (choose folder with prompt "Pick where albums go")',
     }
     result = subprocess.run(["osascript", "-e", prompts[kind]], capture_output=True, text=True)
     lines = [line.strip() for line in result.stdout.splitlines() if line.strip()]
+    if kind == "video":
+        # Several parts come back in name order, counting numbers as numbers: part 2 before part 10.
+        return sorted(lines, key=lambda p: [int(x) if x.isdigit() else x.lower() for x in re.split(r"(\d+)", p)]) or None
     return lines[0] if lines else None
 
 
@@ -66,13 +72,22 @@ def _reveal():
 
 def _post(route, body):
     if route == "/api/start":
-        source = str(body.get("source", "")).strip()
-        if not source:
+        sources = body.get("sources") or [body.get("source", "")]
+        sources = [str(s).strip() for s in sources if str(s).strip()] if isinstance(sources, list) else []
+        if not sources:
             raise ValueError("Paste a link or drop a file.")
+        queue = [{"url": str(e.get("url", "")), "title": str(e.get("title", ""))[:200],
+                  "duration": float(e.get("duration") or 0)} for e in (body.get("queue") or [])
+                 if isinstance(e, dict) and fetch.looks_like_link(str(e.get("url", "")))]
+        info = body.get("queue_info") if isinstance(body.get("queue_info"), dict) else {}
         with LOCK:
             if STATE["job"] and STATE["job"].stage not in ("setlist", "done", "failed", "stopped"):
                 STATE["job"].stop()
-            STATE["job"] = jobs.Job(source, settings.support(), brain()).start()
+            STATE["job"] = jobs.Job(sources, settings.support(), brain(), queue, info).start()
+        return job().view()
+    if route == "/api/playlist":
+        keep = body.get("keep")
+        job().choose(str(body.get("how", "one")), keep if isinstance(keep, list) else None)
         return job().view()
     if route == "/api/stop":
         job().stop()

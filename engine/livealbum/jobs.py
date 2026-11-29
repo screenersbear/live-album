@@ -1,6 +1,8 @@
 """One album at a time, worked in the background so the window never freezes.
 
-Stages: fetch (link) or copy (file) → listen → cuts → setlist (waits for him) → press → tags → check → done.
+Stages: read (a link: is it a playlist?) → choose (a playlist: one album or one per video, waits for him) →
+fetch (links) → join (several parts) or copy (one) → listen → cuts → covers → setlist (waits for him) →
+press → tags → check → done.
 """
 import json
 import shutil
@@ -9,10 +11,13 @@ import time
 import traceback
 from pathlib import Path
 
-from . import album, analyze, cover, edits, export, fetch, quality, settings, tags, thermal, verify
+from . import album, analyze, cover, edits, export, fetch, joins, probe, quality, settings, setlist, tags, thermal, verify
 
 STAGE_WORDS = {
+    "read": "Reading the link",
+    "choose": "One album, or one per video?",
     "fetch": "Pulling the sound from the link",
+    "join": "Joining the parts end to end",
     "copy": "Making a working copy of every sample",
     "listen": "Listening for songs, talk and crowd",
     "cuts": "Placing each cut between songs",
@@ -28,9 +33,19 @@ STAGE_WORDS = {
 }
 
 
+MOST_PARTS = 20
+
+
 class Job:
-    def __init__(self, source, home, brain=None):
-        self.source = str(source).strip()
+    def __init__(self, sources, home, brain=None, queue=None, queue_info=None):
+        sources = [sources] if isinstance(sources, str) else list(sources or [])
+        self.sources = [str(s).strip() for s in sources if str(s).strip()][:MOST_PARTS]
+        if not self.sources:
+            raise ValueError("Paste a link or drop a file.")
+        self.source = self.sources[0]
+        self.playlist, self.choice, self._chosen = None, None, threading.Event()
+        self.queue, self.queue_info = list(queue or []), dict(queue_info or {})
+        self.part_at, self.joins = None, []
         self.id = time.strftime("%Y%m%d-%H%M%S")
         self.work = Path(home) / "work" / self.id
         self.brain = brain
@@ -44,6 +59,23 @@ class Job:
     # Running ---------------------------------------------------------------
     def stop(self):
         self._stop.set()
+        self._chosen.set()
+
+    def choose(self, how, keep=None):
+        """His answer for a playlist: "one" album from all of it, "each" video its own album, or "single".
+        `keep` lists the videos (by position) he left ticked; all of them when not given."""
+        if self.stage != "choose" or how not in ("one", "each", "single"):
+            raise ValueError("There's nothing to choose right now.")
+        if how == "single" and not self.playlist.get("single"):
+            raise ValueError("This link is only a playlist.")
+        entries = self.playlist["entries"]
+        if keep is not None:
+            wanted = sorted({int(i) for i in keep if 0 <= int(i) < len(entries)})
+            if how != "single" and not wanted:
+                raise ValueError("Tick at least one video.")
+            self.playlist["entries"] = [entries[i] for i in wanted] or entries
+        self.choice = how
+        self._chosen.set()
 
     def stopped(self):
         return self._stop.is_set()
@@ -65,22 +97,29 @@ class Job:
     def _prepare(self):
         try:
             self.work.mkdir(parents=True, exist_ok=True)
-            if fetch.looks_like_link(self.source):
-                url = self.source if "://" in self.source else "https://" + self.source
-                self._report("fetch", None)
-                path, self.meta = fetch.download_audio(url, self.work / "download",
-                                                       lambda f, _=None: self._report("fetch", f), self.stopped)
+            if len(self.sources) == 1 and fetch.looks_like_link(self.source):
+                self._read_playlist()
+            parts = self._pull_all()
+            joined = None
+            if len(parts) == 1:
+                path, self.meta = parts[0]
             else:
-                path = Path(self.source).expanduser()
-                if not path.is_file():
-                    raise RuntimeError("That file can't be found.")
-                self.meta = fetch.file_meta(path)
+                self._report("join", 0.0)
+                infos = [probe.probe(p) for p, _ in parts]
+                joined = joins.combine([(p, i) for (p, _), i in zip(parts, infos)], self.work,
+                                       lambda f: self._report("join", f))
+                self.joins = joined[2]
+                self.meta = _joined_meta([m for _, m in parts], self.joins, self.playlist if self.choice == "one" else None)
+                path = parts[0][0]
             self.album = album.guess(self.meta)
             self.data = analyze.analyze(path, self.meta, self.work, settings.load(), self._report, self.stopped,
-                                        self._cool)
+                                        self._cool, joined)
             self.suggested = quality.suggest(self.data["info"])
             self._report("covers", None)
-            video = self.meta.get("frames_url") or (str(path) if self.data["info"]["has_video"] else None)
+            if joined:
+                video = _video_pieces(parts, infos, self.joins, self.data["duration"])
+            else:
+                video = self.meta.get("frames_url") or (str(path) if self.data["info"]["has_video"] else None)
             self.covers = cover.candidates(self.work, self.data["tracks"], video, self.meta.get("thumbnail_file"))
             self.cover_pick = self.covers[0]["id"] if self.covers else None
             self._report("setlist", 1.0)
@@ -88,6 +127,54 @@ class Job:
             self._report("stopped")
         except Exception as error:  # shown to him in plain words, full detail kept in the log
             self._fail(error)
+
+    def _read_playlist(self):
+        """A playlist link waits for his answer: one album from all of it (the default), or one per video."""
+        url = self.source if "://" in self.source else "https://" + self.source
+        self._report("read", None)
+        try:
+            found = fetch.playlist(url)
+        except Exception:      # not readable as a playlist: treat it as one video
+            found = None
+        if not found:
+            return
+        self.playlist = found
+        self._report("choose", None)
+        self._chosen.wait()
+        if self.stopped():
+            raise InterruptedError()
+        entries = found["entries"]
+        if self.choice == "one":
+            self.sources = [e["url"] for e in entries][:MOST_PARTS]
+            self.queue_info = {"title": found["title"], "total": 1, "at": 1}
+        elif self.choice == "each":
+            self.sources = [entries[0]["url"]]
+            self.queue = entries[1:]
+            self.queue_info = {"title": found["title"], "total": len(entries), "at": 1}
+        else:
+            self.sources = [found["single"]]
+        self.source = self.sources[0]
+
+    def _pull_all(self):
+        """Every part, pulled or found, in order: [(path, meta)]."""
+        parts, n = [], len(self.sources)
+        for k, source in enumerate(self.sources):
+            self.part_at = (k + 1, n)
+            if self.stopped():
+                raise InterruptedError()
+            if fetch.looks_like_link(source):
+                url = source if "://" in source else "https://" + source
+                self._report("fetch", k / n)
+                folder = self.work / ("download" if n == 1 else f"download{k + 1}")
+                parts.append(fetch.download_audio(
+                    url, folder, lambda f, _=None, k=k: self._report("fetch", (k + (f or 0)) / n), self.stopped))
+            else:
+                path = Path(source).expanduser()
+                if not path.is_file():
+                    raise RuntimeError(f"{path.name or 'That file'} can't be found." if n > 1 else
+                                       "That file can't be found.")
+                parts.append((path, fetch.file_meta(path)))
+        return parts
 
     def _fail(self, error):
         self.message = str(error) or error.__class__.__name__
@@ -182,8 +269,13 @@ class Job:
 
     # Showing --------------------------------------------------------------
     def view(self):
-        out = {"id": self.id, "source": self.source, "stage": self.stage, "fraction": self.fraction,
-               "words": STAGE_WORDS.get(self.stage, ""), "message": self.message, "album": self.album,
+        words = STAGE_WORDS.get(self.stage, "")
+        if self.stage == "fetch" and self.part_at and self.part_at[1] > 1:
+            words = f"Pulling the sound from part {self.part_at[0]} of {self.part_at[1]}"
+        out = {"id": self.id, "source": self.source, "sources": self.sources, "stage": self.stage,
+               "fraction": self.fraction, "words": words, "message": self.message, "album": self.album,
+               "playlist": _public_playlist(self.playlist), "choice": self.choice,
+               "queue": self.queue, "queue_info": self.queue_info, "joins": self.joins,
                "page_title": self.meta.get("title", ""), "result": self.result,
                "covers": [{"id": c["id"], "from": c["from"]} for c in self.covers], "cover": self.cover_pick}
         if self.data:
@@ -196,8 +288,47 @@ class Job:
         return out
 
 
+def _public_playlist(found):
+    if not found:
+        return None
+    return {"title": found["title"], "uploader": found["uploader"], "hidden": found["hidden"],
+            "single": bool(found.get("single")),
+            "entries": [{"title": e["title"], "duration": e["duration"]} for e in found["entries"]]}
+
+
+def _joined_meta(metas, joins_at, found=None):
+    """One page's worth of details for a show joined from parts. Setlists from each part move to where
+    that part starts in the joined show. A playlist's own title names the album when there is one."""
+    first = metas[0]
+    starts = [0.0] + [j["at"] for j in joins_at]
+    listed = []
+    for meta, start in zip(metas, starts):
+        listed += [(t + start if t is not None else None, title) for t, title in setlist.from_page(meta)]
+    if listed and any(t is None for t, _ in listed) and any(t is not None for t, _ in listed):
+        listed = [(t, title) for t, title in listed if t is not None]
+    out = {**first, "chapters": [], "listed": listed, "frames_url": None, "parts": len(metas)}
+    if found and found.get("title"):
+        out["title"] = found["title"]
+        out["uploader"] = found.get("uploader") or first.get("uploader", "")
+    out["date"] = next((m["date"] for m in metas if m.get("date")), "")
+    return out
+
+
+def _video_pieces(parts, infos, joins_at, total):
+    """Where each part sits in the joined show, and the video to take cover shots from (if it has one)."""
+    starts = [0.0] + [j["at"] for j in joins_at]
+    ends = starts[1:] + [total]
+    pieces = []
+    for (path, meta), info, a, b in zip(parts, infos, starts, ends):
+        trimmed = next((j.get("part_from", 0.0) for j in joins_at if abs(j["at"] - a) < 1e-6 and a > 0), 0.0)
+        video = meta.get("frames_url") or (str(path) if info["has_video"] else None)
+        pieces.append((a - trimmed, b, video))
+    return pieces
+
+
 def _public(t):
-    keys = ("id", "number", "type", "start", "end", "title", "title_from", "check", "keep", "segue", "label")
+    keys = ("id", "number", "type", "start", "end", "title", "title_from", "check", "keep", "segue", "label",
+            "join_at")
     return {k: t.get(k) for k in keys}
 
 
