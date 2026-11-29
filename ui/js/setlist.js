@@ -110,6 +110,24 @@ function setlistPart(job) {
     box);
 }
 
+/* "Cut out the talking": talking under a minute rides on the end of the song before; ticked, it is lifted out
+   into Speech tracks and every Speech track is left off the album. Unticked, it all goes back. */
+function talkPart(job) {
+  const lifted = job.tracks.filter((t) => t.talk_split).length;
+  const box = el("input", { type: "checkbox", id: "cut-talk", checked: !!job.cut_talk });
+  box.addEventListener("change", () => edit(box, { do: "talk", on: box.checked }, (out) => box.checked
+    ? `Talking cut out: ${out.tracks.filter((t) => t.talk_split).length} bits lifted out of songs, every Speech track left off`
+    : "Talking put back on the end of its songs"));
+  const says = job.cut_talk
+    ? `${lifted} bit${lifted === 1 ? "" : "s"} of talking lifted out of songs. Every Speech track is left off the album. Untick to put it all back.`
+    : (job.talk_in_songs
+      ? `Talking under a minute stays on the end of the song before: ${job.talk_in_songs} song${job.talk_in_songs === 1 ? " has" : "s have"} some. Tick to lift it out and leave every Speech track off.`
+      : "Talking under a minute stays on the end of the song before. Tick to leave every Speech track off.");
+  return el("div", { class: "talk-part" },
+    el("label", { class: "check-row" }, box, el("b", {}, "Cut out the talking")),
+    el("p", { class: "soft", id: "talk-said" }, says));
+}
+
 function setlistScreen(job) {
   const flagged = job.tracks.filter((t) => t.check).length;
   const next = el("button", { class: "ring go", type: "button" }, "Next: the sleeve");
@@ -143,6 +161,7 @@ function setlistScreen(job) {
           (flagged ? `${flagged} marked to listen to.` : "Nothing marked to listen to.") + " " + notes.join(" "))),
       next),
     setlistPart(job),
+    talkPart(job),
     el("div", { class: "wave-wrap" }, canvas),
     zoom,
     el("div", { class: "wave-tools" }, hear, add, at, legend),

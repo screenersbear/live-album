@@ -227,6 +227,8 @@ class Job:
                 edits.set_title(self.data, change["id"], change.get("title", ""))
             elif what == "keep":
                 edits.set_keep(self.data, change["id"], change.get("keep", True))
+            elif what == "talk":
+                edits.cut_talk(self.data, bool(change.get("on")), self.brain)
             else:
                 raise ValueError("Unknown change.")
 
@@ -369,7 +371,9 @@ class Job:
             out.update({"about": d["about"], "duration": d["duration"], "listener": d["listener"],
                         "titles_from_page": d["titles_from_page"], "listed": d["listed"], "peaks": d["peaks"],
                         "scores": d["scores"], "suggested": self.suggested, "mp3_choices": quality.MP3_CHOICES,
-                        "genres": tags.GENRES,
+                        "genres": tags.GENRES, "cut_talk": bool(d.get("cut_talk")),
+                        "talk_in_songs": sum(1 for t in d["tracks"] if t["type"] == "song" and t.get("talk_at") is not None
+                                             and t["start"] + 1.0 < t["talk_at"] < t["end"] - 0.5),
                         "tracks": [_public(t) for t in d["tracks"]]})
         return out
 
@@ -421,7 +425,7 @@ def _video_pieces(parts, infos, joins_at, total):
 
 def _public(t):
     keys = ("id", "number", "type", "start", "end", "title", "title_from", "check", "keep", "segue", "label",
-            "join_at")
+            "join_at", "talk_split")
     return {k: t.get(k) for k in keys}
 
 

@@ -49,6 +49,13 @@ def main(show, out):
             page.locator(".tracks").scroll_into_view_if_needed()
             page.wait_for_timeout(300)
             page.locator(".tracks").screenshot(path=str(out / "26-names-after.png"))
+            page.evaluate("window.scrollTo(0, 0)")
+            page.locator("#cut-talk").check()
+            page.wait_for_function("LA.job && LA.job.cut_talk")
+            page.wait_for_timeout(500)
+            page.evaluate("window.scrollTo(0, 0)")
+            page.screenshot(path=str(out / "27-talk-cut.png"), clip={"x": 0, "y": 0, "width": 1320, "height": 900})
+            page.locator(".tracks").screenshot(path=str(out / "28-talk-cut-tracks.png"))
             browser.close()
     finally:
         server.terminate()

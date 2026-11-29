@@ -21,6 +21,11 @@ setlist.fm link) and the song titles fill in order, with artist, venue and date 
 sleeve. Parts with no music are skipped: they never get a song's title, and a piece of silence cut off a song
 stops counting as a song. Then fix anything by hand. No cut moves.
 
+**Talking between songs.** Talking under a minute stays on the end of the song before, never at the start of the
+next one; a minute or more gets its own Speech track (both lengths are in Settings). Tick "Cut out the talking" on
+the setlist screen and the talking on the end of each song is lifted out into its own Speech track, and every
+Speech track is left off the album. Untick it and everything goes back. Talking over the music itself stays in.
+
 **Names for parts with no music.** Talking is "Speech 1, Speech 2…", applause and crowd noise "Audience 1…", and
 dead air "Silence 1…". Each can be renamed like any title, and a typed name is never changed.
 

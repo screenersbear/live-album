@@ -49,9 +49,15 @@ def test_tracks_cover_the_whole_show_with_no_gaps(layout, seed, codec):
         assert a["end"] == b["start"]
 
 
-def test_long_talk_gets_its_own_banter_track():
-    result, _ = analysed("club", 7, "libopus")
-    assert any(t["type"] == "banter" and t["end"] - t["start"] >= 20 for t in result["tracks"])
+def test_talk_under_a_minute_stays_on_the_end_of_the_song_before():
+    """His rule, Nov 29: "if the banter is under a minute, lets just leave it attached to the song? at the end
+    instead of at the beginning of the next one." The club show talks for 24 s after its first song."""
+    result, truth = analysed("club", 7, "libopus")
+    assert not any(t["type"] == "banter" for t in result["tracks"])
+    first = next(t for t in result["tracks"] if t["type"] == "song")
+    talk_from = truth[0]["end"] + 7                     # 7 s of applause, then the talking
+    assert first["end"] >= truth[1]["start"] - 0.3      # the cut comes after the last word
+    assert truth[0]["sound_end"] <= first["talk_at"] <= talk_from + 1.5   # and where the talk starts is known
 
 
 def test_segue_is_found_and_flagged_for_a_listen():

@@ -58,3 +58,7 @@ clapping, a room murmur), as Opus, AAC and lossless sources. These need your Mac
     songs and Apply. Only songs take titles; talking shows as Speech 1, applause as Audience 1, dead air as
     Silence 1. Rename one of them, apply the setlist again: your name stays. On the sleeve, artist, venue and
     date from a setlist.fm link should be filled in.
+25. **Talking.** Pull a show where the singer talks for under a minute between songs: the talk should play at
+    the end of the song before, and the next song should start on its first note. Tick "Cut out the talking":
+    each bit of talk becomes a Speech track, unticked "Keep". Press it and check no talking is in the files.
+    Untick it and the tracks go back as they were.
