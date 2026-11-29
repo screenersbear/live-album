@@ -82,7 +82,7 @@ function trackRow(job, i) {
 /* His setlist, pasted as text or a setlist.fm link, right where the songs are named: titles go onto the songs in
    order, parts with no music are skipped, nothing is re-cut. Artist, venue and date carry on to the sleeve. */
 function setlistPart(job) {
-  const open = LA.importOpen || !!job.setlist_note;
+  const open = !!LA.importOpen;     // closes once applied; what it did stays beside the button
   const toggle = el("button", { class: "ring small", type: "button", id: "import-setlist", "aria-expanded": String(open) },
     icon("plus"), "Import a setlist");
   toggle.addEventListener("click", () => { flash(toggle); LA.importOpen = !open; render(job);
@@ -101,7 +101,7 @@ function setlistPart(job) {
       for (const k of ["artist", "album_artist", "album", "venue", "date"]) if (out.album[k]) d.album[k] = out.album[k];
       if (d.album.album_artist === d.album.artist) d.album.album_artist = "";
     }
-    LA.importText = ""; const y = window.scrollY; render(out); window.scrollTo(0, y);
+    LA.importText = ""; LA.importOpen = false; const y = window.scrollY; render(out); window.scrollTo(0, y);
   });
   box.append(text, el("div", { class: "btn-row" }, apply,
     el("span", { class: "soft" }, "Titles go onto the songs in order. Speech, audience and silence are skipped. No cut moves.")));
