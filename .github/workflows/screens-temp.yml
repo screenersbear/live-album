@@ -16,7 +16,7 @@ jobs:
       - name: Build a show with talk, applause and silence
         run: |
           cd tests && python -c "
-          import test_setlist_naming as t, shutil
+          import conftest, test_setlist_naming as t, shutil
           wav, at = t._show_with_silence()
           shutil.copy(wav, '/tmp/Night Owls - Live at The Roundhouse.wav')
           "
