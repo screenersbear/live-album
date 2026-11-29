@@ -105,6 +105,8 @@ def check_album(files, tracks, job):
             if fmt == "flac":
                 bits = 24 if probe.probe(path)["bits"] > 16 else 16
                 ok, says = check_flac(path, job["master"], t, channels, rate, bits, job.get("gain_db", 0.0))
+                if job.get("levelled") and ok:
+                    says = f"matches the levelled show to the last bit of {bits}-bit"
             elif fmt == "mp3":
                 ok, says = check_mp3(path, job["master"], t, channels, rate, info)
             else:
@@ -116,4 +118,41 @@ def check_album(files, tracks, job):
         out.append({"file": "All FLAC tracks", "format": "flac", "ok": whole,
                     "says": "together they hold every sample of the show, none lost or doubled" if whole
                     else f"together {total} samples, the show has {job['frames']}"})
+    return out
+
+
+def check_tags(files, with_cover):
+    """Read every tag back from the files themselves, the way Windows and Apple Music will: nothing lives beside
+    the songs or in Mac-only places. MP3 must be ID3v2.3 with a front cover; FLAC Vorbis comments plus a picture."""
+    from mutagen.flac import FLAC
+    from mutagen.id3 import ID3
+
+    from pathlib import Path
+    out = []
+    for fmt, paths in files.items():
+        if fmt not in ("flac", "mp3") or not paths:
+            continue
+        problems = []
+        for path in paths:
+            name = Path(path).name
+            if fmt == "mp3":
+                tags = ID3(path)
+                if tags.version[:2] != (2, 3):
+                    problems.append(f"{name}: ID3v2.{tags.version[1]}")
+                if any(not tags.getall(k) for k in ("TIT2", "TPE1", "TALB", "TPE2", "TRCK")):
+                    problems.append(f"{name}: a title, artist, album or track number is missing")
+                pics = [p for p in tags.getall("APIC") if p.type == 3 and p.mime == "image/jpeg"]
+                if with_cover and not pics:
+                    problems.append(f"{name}: no front cover inside")
+            else:
+                audio = FLAC(path)
+                if any(not audio.get(k) for k in ("title", "artist", "album", "albumartist", "tracknumber")):
+                    problems.append(f"{name}: a title, artist, album or track number is missing")
+                if with_cover and not any(p.type == 3 for p in audio.pictures):
+                    problems.append(f"{name}: no front cover inside")
+        kind = "ID3v2.3 tags" if fmt == "mp3" else "Vorbis comments"
+        art = " and the front cover" if with_cover else ""
+        out.append({"file": f"All {fmt.upper()} tags", "format": fmt, "ok": not problems,
+                    "says": "; ".join(problems[:3]) if problems else
+                    f"read back from every file: {kind}{art} are inside each one, for Mac, Windows and phones"})
     return out

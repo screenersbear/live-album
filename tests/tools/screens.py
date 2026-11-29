@@ -33,6 +33,8 @@ def main(show, out, chrome=None):
             page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(url)
+            page.wait_for_selector("#intro-start")
+            page.locator("#intro-start").click()
             page.wait_for_selector("#link")
             page.wait_for_timeout(400)
             page.screenshot(path=out / "1-drop.png")

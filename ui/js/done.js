@@ -27,7 +27,7 @@ function doneScreen(job) {
   const another = el("button", { class: "ring", type: "button" }, icon("plus"), "Another show");
   another.addEventListener("click", async () => {
     const out = await act(another, () => api("/api/clear", {}), "Ready for the next show");
-    if (out) { LA.draft = {}; LA.view = null; LA.playhead = null; render(out); }
+    if (out) { LA.draft = {}; LA.view = null; LA.playhead = null; LA.waveView = null; LA.fine = null; render(out); }
   });
   // One album per playlist video: the next one is a press away.
   const queue = job.queue || [];
@@ -38,7 +38,7 @@ function doneScreen(job) {
     next.addEventListener("click", async () => {
       const out = await act(next, () => api("/api/start", { sources: [queue[0].url], queue: queue.slice(1),
         queue_info: { ...qi, at: (qi.at || 1) + 1 } }), `Starting ${queue[0].title}`);
-      if (out) { LA.draft = {}; LA.view = null; LA.playhead = null; render(out); }
+      if (out) { LA.draft = {}; LA.view = null; LA.playhead = null; LA.waveView = null; LA.fine = null; render(out); }
     });
     show.classList.remove("go");
   }
@@ -47,7 +47,8 @@ function doneScreen(job) {
     el("li", {}, el("span", { class: c.ok ? "pass" : "bad" }, icon(c.ok ? "check" : "look")),
       el("b", { class: c.ok ? "pass" : "bad" }, c.ok ? "Passed" : "Look at this"),
       el("span", { class: "caps" }, c.format), el("span", {}, c.file), el("span", { class: "soft" }, c.says))));
-  const level = r.gain_db ? el("p", {}, `The source's own sound went over full scale, so the whole album was lowered ` +
+  const level = r.level_note ? el("p", {}, r.level_note)
+    : r.gain_db < 0 ? el("p", {}, `The source's own sound went over full scale, so the whole album was lowered ` +
     `by ${(-r.gain_db).toFixed(1)} dB. Nothing clips, and every track keeps the same level.`) : null;
   return el("section", {},
     el("div", { class: "page-head" },

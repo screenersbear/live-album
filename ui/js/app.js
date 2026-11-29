@@ -16,12 +16,14 @@ function screenFor(job) {
 
 function render(job) {
   LA.job = job && job.stage !== "idle" ? job : null;
-  const screen = screenFor(job);
+  let screen = screenFor(job);
+  if (screen === "drop" && LA.settings && !LA.settings.seen_intro) screen = "intro";
   if (screen !== LA.screen) window.scrollTo(0, 0);
   LA.screen = screen;
   const main = document.getElementById("screen");
   const build = { drop: dropScreen, working: workingScreen, pressing: pressingScreen, setlist: setlistScreen,
-    sleeve: sleeveScreen, done: doneScreen, failed: failedScreen, choose: chooseScreen, stopped: stoppedScreen }[screen];
+    sleeve: sleeveScreen, done: doneScreen, failed: failedScreen, choose: chooseScreen, stopped: stoppedScreen,
+    intro: () => introScreen(LA.settings) }[screen];
   main.replaceChildren(build(job));
   clearTimeout(pollTimer);
   if (screen === "working" || screen === "pressing") pollTimer = setTimeout(refresh, 700);
@@ -36,7 +38,7 @@ document.getElementById("home").addEventListener("click", async (e) => {
   const busy = LA.job && LA.job.stage !== "done";
   if (busy && !confirmStartOver()) return;
   const out = await act(e.currentTarget, () => api("/api/clear", {}), "Ready for a new show");
-  if (out) { LA.draft = {}; LA.view = null; LA.playhead = null; Player.stop(); render(out); }
+  if (out) { LA.draft = {}; LA.view = null; LA.playhead = null; LA.waveView = null; LA.fine = null; Player.stop(); render(out); }
 });
 
 /* Starting over drops the setlist, so it asks first, in the page itself (no pop-up box). */
@@ -52,4 +54,5 @@ document.getElementById("open-brain").addEventListener("click", (e) => { flash(e
 document.getElementById("panel-close").addEventListener("click", (e) => { flash(e.currentTarget); closePanel(); stamp("Closed"); });
 window.liveAlbumMenu = (kind) => openPanel(kind);   // the Mac menu bar's items call this
 
-refresh();
+// Settings first, so the first-run overview shows before the drop screen.
+api("/api/settings").then((s) => { LA.settings = s; }).catch(() => { LA.settings = null; }).finally(refresh);

@@ -1,7 +1,11 @@
 /* The sleeve: cover, album details and the formats to press, each with the best setting already picked. */
 function sleeveDraft(job) {
   const d = LA.draft;
-  if (!d.album) d.album = { ...job.album };
+  if (!d.album) {
+    d.album = { ...job.album };
+    // Album artist only needs filling in when it differs (a various-artists night, a band backing someone).
+    if (d.album.album_artist === d.album.artist) d.album.album_artist = "";
+  }
   if (!d.formats) {
     const s = job.suggested;
     d.formats = { flac: { on: s.flac.on, bits: s.flac.bits }, mp3: { on: s.mp3.on, mode: s.mp3.mode, custom: "" },
@@ -11,11 +15,91 @@ function sleeveDraft(job) {
   return d;
 }
 
+/* Framing the cover: zoom, drag, and zoom out past the picture for white around it. What shows in the square is
+   what the engine renders, using the same numbers (see cover.layout). */
+const CROP_LEAST = 0.25, CROP_MOST = 8;
+
+function cropEditor(job, d, chosen) {
+  const c = LA.crop;
+  const frame = el("div", { class: "crop-frame", "aria-label": "Drag to move the picture. Pinch or scroll to zoom." });
+  const img = el("img", { src: media("/media/cover", { id: chosen.id, size: "full" }), alt: "", draggable: "false" });
+  frame.append(img);
+  const place = () => {
+    if (!img.naturalWidth) return;
+    const short = Math.min(img.naturalWidth, img.naturalHeight);
+    const w = img.naturalWidth * c.zoom / short, h = img.naturalHeight * c.zoom / short;
+    Object.assign(img.style, { width: `${w * 100}%`, height: `${h * 100}%`,
+      left: `${(0.5 + c.x - w / 2) * 100}%`, top: `${(0.5 + c.y - h / 2) * 100}%` });
+    slider.value = Math.round(Math.log(c.zoom) * 1000);
+    level.textContent = `${Math.round(c.zoom * 100)}%`;
+  };
+  img.addEventListener("load", place);
+  const setZoom = (z) => { c.zoom = Math.max(CROP_LEAST, Math.min(CROP_MOST, z)); place(); };
+  const slider = el("input", { type: "range", class: "crop-zoom", min: Math.round(Math.log(CROP_LEAST) * 1000),
+    max: Math.round(Math.log(CROP_MOST) * 1000), step: 1, "aria-label": "Zoom" });
+  slider.addEventListener("input", () => setZoom(Math.exp(slider.value / 1000)));
+  slider.addEventListener("change", () => stamp(`Zoom ${Math.round(c.zoom * 100)}%`));
+  const level = el("span", { class: "mono soft crop-level" });
+  const out = el("button", { class: "ring small icon-only", type: "button", "aria-label": "Zoom out" }, icon("minus"));
+  out.addEventListener("click", () => { flash(out); setZoom(c.zoom / 1.25); stamp(`Zoom ${Math.round(c.zoom * 100)}%`); });
+  const into = el("button", { class: "ring small icon-only", type: "button", "aria-label": "Zoom in" }, icon("plus"));
+  into.addEventListener("click", () => { flash(into); setZoom(c.zoom * 1.25); stamp(`Zoom ${Math.round(c.zoom * 100)}%`); });
+
+  let drag = null;
+  frame.addEventListener("pointerdown", (e) => {
+    drag = { x: e.clientX, y: e.clientY, cx: c.x, cy: c.y };
+    frame.setPointerCapture(e.pointerId); frame.classList.add("dragging");
+  });
+  frame.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    c.x = drag.cx + (e.clientX - drag.x) / frame.clientWidth;
+    c.y = drag.cy + (e.clientY - drag.y) / frame.clientHeight;
+    place();
+  });
+  const drop = () => { if (drag) { drag = null; frame.classList.remove("dragging"); stamp("Picture moved"); } };
+  frame.addEventListener("pointerup", drop);
+  frame.addEventListener("pointercancel", drop);
+  frame.addEventListener("wheel", (e) => { e.preventDefault(); setZoom(c.zoom * Math.exp(-e.deltaY * 0.002)); },
+    { passive: false });
+
+  const reset = el("button", { class: "ring small", type: "button" }, "Reset");
+  reset.addEventListener("click", () => { flash(reset); Object.assign(c, { zoom: 1, x: 0, y: 0 }); place(); stamp("Back to the centre square"); });
+  const fit = el("button", { class: "ring small", type: "button", title: "The whole picture, white around it" }, "Whole picture");
+  fit.addEventListener("click", () => {
+    flash(fit);
+    const n = img.naturalWidth && Math.min(img.naturalWidth, img.naturalHeight) / Math.max(img.naturalWidth, img.naturalHeight);
+    Object.assign(c, { zoom: Math.max(CROP_LEAST, n || 1), x: 0, y: 0 }); place();
+    stamp("The whole picture fits, white around it");
+  });
+  const cancel = el("button", { class: "ring small", type: "button" }, "Cancel");
+  cancel.addEventListener("click", () => { flash(cancel); LA.crop = null; render(job); stamp("Crop left as it was"); });
+  const use = el("button", { class: "ring go small", type: "button" }, icon("check"), "Use this crop");
+  use.addEventListener("click", async () => {
+    const made = await act(use, () => api("/api/cover/crop", { id: chosen.id, zoom: c.zoom, x: c.x, y: c.y }),
+      "Your crop is the cover");
+    if (made) { d.cover = made.picked; LA.crop = null; render(made); }
+  });
+  requestAnimationFrame(place);
+  return el("div", { class: "cropper" }, frame,
+    el("div", { class: "crop-tools" }, out, slider, into, level),
+    el("div", { class: "crop-actions" }, fit, reset, el("span", {}), cancel, use));
+}
+
 function coverPart(job, d) {
   const chosen = job.covers.find((c) => c.id === d.cover);
+  if (LA.crop && chosen && LA.crop.id === chosen.id) return el("div", {}, cropEditor(job, d, chosen),
+    el("p", { class: "cover-from soft" }, "Drag to move. Pinch, scroll or use the slider to zoom. Past the edges is white."));
+  LA.crop = null;
   const big = el("div", { class: "cover-big" }, chosen
     ? el("img", { src: media("/media/cover", { id: chosen.id }), alt: "Chosen cover" })
     : el("p", { class: "caps" }, "No cover"));
+  const adjust = el("button", { class: "ring small", type: "button", disabled: !chosen, id: "adjust-crop" },
+    icon("zoom"), "Crop and zoom");
+  adjust.addEventListener("click", () => {
+    flash(adjust);
+    LA.crop = { id: chosen.id, ...(chosen.crop || { zoom: 1, x: 0, y: 0 }) };
+    render(job); stamp("Drag the picture, zoom with the slider");
+  });
   const thumbs = el("div", { class: "covers" }, job.covers.map((c) => {
     const b = el("button", { class: "cover" + (c.id === d.cover ? " on" : ""), type: "button", "aria-label": c.from },
       el("img", { src: media("/media/cover", { id: c.id, size: "small" }), alt: "" }));
@@ -32,11 +116,11 @@ function coverPart(job, d) {
   });
   return el("div", {}, big, thumbs,
     el("p", { class: "cover-from soft" }, chosen ? chosen.from : "The album will have no cover art."),
-    el("div", { class: "btn-row" }, own, none));
+    el("div", { class: "cover-actions" }, adjust, own, none));
 }
 
-function textField(d, key, label, wide) {
-  const input = el("input", { class: "field", value: d.album[key] || "", "aria-label": label });
+function textField(d, key, label, wide, hint) {
+  const input = el("input", { class: "field", value: d.album[key] || "", "aria-label": label, placeholder: hint || false });
   input.addEventListener("change", () => { d.album[key] = input.value.trim(); stamp(`${label} set`); });
   return el("label", { class: wide ? "wide" : "" }, label, input);
 }
@@ -70,6 +154,34 @@ function formatBox(name, f, on, why, picker, mark, available = true) {
     el("p", { class: "soft" }, why), picker, mark);
   sw.addEventListener("change", () => { sw.parentNode.lastChild.textContent = sw.checked ? "On" : "Off"; });
   return box;
+}
+
+/* Level: off unless he asks. Two modest, proven ways up; both work on the album as a whole. */
+const LEVELS = [
+  ["off", "As recorded", "No change. The album sounds exactly like the source."],
+  ["raise", "Raise the level", "One volume change for the whole album, up toward streaming level (-14 LUFS). " +
+    "It stops before any peak gets within 1 dB of clipping. Nothing else changes."],
+  ["limit", "Louder, gentle limiter", "Up to -14 LUFS. A light limiter trims only the few loudest peaks, " +
+    "never more than 3 dB. For quiet phone or soundboard recordings."],
+];
+
+function levelPart(job, d) {
+  if (!d.level) d.level = "off";
+  const options = LEVELS.map(([id, name, why]) => {
+    const radio = el("input", { type: "radio", name: "level", value: id, checked: d.level === id });
+    radio.addEventListener("change", () => {
+      d.level = id;
+      document.querySelectorAll(".level-pick .level").forEach((b) => b.classList.toggle("on", b.dataset.id === id));
+      stamp(id === "off" ? "Level: as recorded" : `Level: ${name.toLowerCase()}`);
+    });
+    return el("label", { class: "level" + (d.level === id ? " on" : ""), "data-id": id },
+      el("span", { class: "level-name" }, radio, name), el("span", { class: "soft" }, why));
+  });
+  return el("section", { class: "level-part" },
+    el("h3", {}, "Level"),
+    el("div", { class: "level-pick", role: "radiogroup", "aria-label": "Level" }, options),
+    el("p", { class: "soft level-foot" }, "Every track gets the same change, so quiet songs stay quieter than loud ones. " +
+      "The Original files are never changed. The quality check says what was done."));
 }
 
 function formatsPart(job, d) {
@@ -119,6 +231,7 @@ function setlistPart(job, d) {
     const out = await act(apply, () => api("/api/setlist", { text: text.value }), (o) => o.setlist_note);
     if (!out) return;
     for (const k of ["artist", "album_artist", "album", "venue", "date"]) if (out.album[k]) d.album[k] = out.album[k];
+    if (d.album.album_artist === d.album.artist) d.album.album_artist = "";
     LA.importText = ""; render(out);
   });
   box.append(text, el("div", { class: "btn-row" }, apply,
@@ -134,7 +247,8 @@ function sleeveScreen(job) {
   back.addEventListener("click", () => { flash(back); LA.view = "setlist"; render(job); stamp("Back to the setlist"); });
   const press = el("button", { class: "ring go", type: "button" }, "Press it");
   press.addEventListener("click", async () => {
-    const out = await act(press, () => api("/api/make", { album: d.album, formats: d.formats, cover: d.cover }), "Pressing");
+    const out = await act(press, () => api("/api/make", { album: d.album, formats: d.formats, cover: d.cover,
+      level: d.level || "off" }), "Pressing");
     if (out) render(out);
   });
   const kept = job.tracks.filter((t) => t.keep !== false).length;
@@ -145,9 +259,10 @@ function sleeveScreen(job) {
       el("div", { class: "btn-row" }, back, press)),
     el("div", { class: "sleeve-grid" }, coverPart(job, d),
       el("div", {},
-        el("div", { class: "sleeve-form" }, textField(d, "artist", "Artist"), textField(d, "album", "Album"),
-          textField(d, "date", "Date"), textField(d, "venue", "Venue"), genreField(job, d),
-          textField(d, "album_artist", "Album artist")),
+        el("div", { class: "sleeve-form" }, textField(d, "album", "Album", true),
+          textField(d, "album_artist", "Album artist", false, "Same as the artist"), textField(d, "artist", "Artist"),
+          textField(d, "date", "Date"), genreField(job, d), textField(d, "venue", "Venue", true)),
         setlistPart(job, d),
-        formatsPart(job, d))));
+        formatsPart(job, d),
+        levelPart(job, d))));
 }

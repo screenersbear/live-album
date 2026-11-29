@@ -14,7 +14,7 @@ from pathlib import Path
 
 from .problems import Plain, words_for
 from . import setlist_import
-from . import album, analyze, cover, edits, export, fetch, joins, probe, quality, settings, setlist, tags, thermal, verify
+from . import album, analyze, cover, edits, export, fetch, joins, level, probe, quality, settings, setlist, tags, thermal, verify
 
 STAGE_WORDS = {
     "read": "Reading the link",
@@ -254,9 +254,19 @@ class Job:
         return made[0]
 
     # Pressing -------------------------------------------------------------
-    def make(self, details, formats, cover_id):
+    def crop_cover(self, cover_id, zoom, x, y):
+        base = next((c for c in self.covers if c["id"] == cover_id), None)
+        if not base:
+            raise ValueError("That cover isn't here any more.")
+        made = cover.crop(self.work, base, zoom, x, y)
+        self.covers.append(made)
+        self.cover_pick = made["id"]
+        return made
+
+    def make(self, details, formats, cover_id, loudness="off"):
         if self.stage != "setlist":
             raise ValueError("The setlist isn't ready yet.")
+        self.level = loudness if loudness in level.CHOICES else "off"
         self.album = {**self.album, **{k: str(v).strip()[:200] for k, v in details.items() if k in self.album}}
         self.cover_pick = cover_id if any(c["id"] == cover_id for c in self.covers) else None
         chosen = _merge_formats(self.suggested, formats)
@@ -272,19 +282,29 @@ class Job:
                 if not keep_extras and t["type"] in ("banter", "crowd"):
                     t["keep"] = False
             folder = self._pressing_into = _free_folder(export.album_folder(settings.load()["output"], self.album))
-            files, pressed = export.press(self.data, self.album, chosen, folder,
-                                          lambda f: self._report("press", f), self.stopped)
+            run, plan = self._level()
+            files, pressed = export.press(run, self.album, chosen, folder,
+                                          lambda f: self._report("press", f), self.stopped, plan["gain_db"])
             self._report("tags", None)
             art = next((c["file"] for c in self.covers if c["id"] == self.cover_pick), None)
-            tags.tag_all(files, pressed, self.album, art)
+            tags.tag_all(files, pressed, self.album, art and cover.for_tags(art, Path(self.work) / "tag-art.jpg"))
             if art:
                 shutil.copyfile(art, folder / "cover.jpg")
             self._report("check", None)
-            checks = verify.check_album(files, pressed, self.data)
+            checks = verify.check_album(files, pressed, run) + verify.check_tags(files, bool(art))
+            said = None
+            if plan["choice"] != "off":
+                after = plan.get("after")
+                said = level.note(plan, after)
+                top = after[1] if after else plan.get("true_peak", -70) + plan["gain_db"]
+                checks.append({"file": "Album level", "format": "level", "ok": plan.get("already") or top <= level.CEILING + 0.05,
+                               "says": said.removeprefix("Level: ")})
+                if plan["limiter"]:
+                    Path(run["master"]).unlink(missing_ok=True)
             self.result = {"folder": str(folder), "files": {k: [Path(p).name for p in v] for k, v in files.items()},
                            "tracks": len(pressed), "checks": checks, "all_ok": all(c["ok"] for c in checks),
                            "seconds": round(time.time() - self.started),
-                           "gain_db": self.data.get("gain_db", 0.0), "formats": _format_words(chosen)}
+                           "gain_db": run.get("gain_db", 0.0), "level_note": said, "formats": _format_words(chosen)}
             (folder / "Quality check.txt").write_text(_check_text(self.result, self.data))
             self._tell_brain(chosen, pressed)
             self._report("done", 1.0)
@@ -294,6 +314,22 @@ class Job:
             self._report("stopped")
         except Exception as error:
             self._fail(error)
+
+    def _level(self):
+        """The show to press from, and the level plan. Off: the master as it is (lowered only if it goes over)."""
+        headroom = export.headroom(self.data.get("peak"))
+        choice = getattr(self, "level", "off")
+        if choice == "off":
+            return self.data, {"choice": "off", "gain_db": headroom, "limiter": False}
+        loudness, true_peak = level.measure(self.data["master"])
+        plan = level.plan(choice, loudness, true_peak, headroom)
+        if not plan["limiter"]:
+            return self.data, plan
+        if self.stopped():
+            raise InterruptedError()
+        levelled, after = level.limited_master(self.data["master"], plan["gain_db"], self.work)
+        return ({**self.data, "master": str(levelled), "levelled": True},
+                {**plan, "gain_db": 0.0, "raised": plan["gain_db"], "after": after})
 
     @staticmethod
     def _let_go(folder):
@@ -327,7 +363,7 @@ class Job:
                "playlist": _public_playlist(self.playlist), "choice": self.choice,
                "queue": self.queue, "queue_info": self.queue_info, "joins": self.joins,
                "page_title": self.meta.get("title", ""), "result": self.result,
-               "covers": [{"id": c["id"], "from": c["from"]} for c in self.covers], "cover": self.cover_pick}
+               "covers": [{"id": c["id"], "from": c["from"], "crop": c.get("crop")} for c in self.covers], "cover": self.cover_pick}
         if self.data:
             d = self.data
             out.update({"about": d["about"], "duration": d["duration"], "listener": d["listener"],
@@ -428,7 +464,9 @@ def _free_folder(folder):
 def _check_text(result, data):
     lines = [f"Quality check for {Path(result['folder']).name}", f"Source: {data['about']}",
              "Made: " + ", ".join(result["formats"])]
-    if result["gain_db"]:
+    if result.get("level_note"):
+        lines.append(result["level_note"])
+    elif result["gain_db"] < 0:
         lines.append(f"The source's sound went over full scale, so the album was lowered by "
                      f"{-result['gain_db']:.1f} dB to keep every peak.")
     lines.append("")

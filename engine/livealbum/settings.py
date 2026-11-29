@@ -8,6 +8,7 @@ DEFAULTS = {
     "min_song": 20,          # seconds of music before it counts as a song
     "banter_min": 20,        # a gap this long or longer gets its own track
     "keep_banter": True,     # press banter and crowd tracks too
+    "seen_intro": False,     # the first-run overview has been read (it ends by choosing where albums go)
 }
 
 

@@ -40,7 +40,7 @@ def finished(tmp_path_factory):
     job.edit({"do": "title", "id": first_song["id"], "title": "Opening Number"})
     cover = view["covers"][0]["id"] if view["covers"] else None
     job.make({"artist": "The Night Owls", "album": "Live at the Roundhouse", "genre": "Rock", "date": "2024"},
-             {"mp3": {"on": True, "mode": "v0"}, "flac": {"on": True}}, cover)
+             {"mp3": {"on": True, "mode": "v0"}, "flac": {"on": True}}, cover, "limit")
     assert _wait(job, ("done", "failed", "stopped")) == "done", job.message
     return job, truth, home
 
@@ -71,6 +71,18 @@ def test_files_are_tagged_with_titles_numbers_and_cover(finished):
     tagged = mutagen.File(mp3s[0])
     assert tagged.tags.getall("APIC"), "MP3 has no cover"
     assert str(tagged.tags["TPE1"]) == "The Night Owls"
+
+
+def test_the_level_was_raised_and_checked(finished):
+    job, _, _ = finished
+    row = next(c for c in job.result["checks"] if c["format"] == "level")
+    assert row["ok"] and ("raised" in row["says"] or "already" in row["says"]), row
+    assert job.result["level_note"] in (Path(job.result["folder"]) / "Quality check.txt").read_text()
+    flac_rows = [c for c in job.result["checks"] if c["format"] == "flac" and c["file"].endswith(".flac")]
+    assert all(c["ok"] for c in flac_rows)
+    assert not (Path(job.work) / "levelled.wav").exists(), "the levelled copy is cleaned up"
+    tag_rows = [c for c in job.result["checks"] if c["file"].endswith("tags")]
+    assert len(tag_rows) == 2 and all(c["ok"] for c in tag_rows)
 
 
 def test_the_brain_heard_about_his_title(finished):

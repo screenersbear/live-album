@@ -7,7 +7,7 @@ A Mac app that turns a concert video into an album. Drop in a video file or past
 3. places each cut exactly, after a song's last note and before the next one's first, on a zero crossing,
 4. lets you fix any cut, title or track type on the setlist screen, with a listen button at every cut,
 5. presses FLAC and MP3 (VBR) at the setting best suited to the source, plus the untouched original stream,
-6. writes titles, track numbers, album, artist, genre, date and cover art,
+6. writes titles, track numbers, album, album artist, artist, genre, date and cover art,
 7. checks every file against the source and writes the result to `Quality check.txt` in the album folder.
 
 **A show in parts.** When one concert is spread across a few videos or files, add each as a part (or drop
@@ -18,6 +18,29 @@ you can listen at the join.
 
 **Import a setlist.** On the sleeve, paste the setlist (one song per line, or a setlist.fm link) and the
 song titles fill in order, with artist, venue and date from setlist.fm. Then fix anything by hand. No cut moves.
+
+**Zoom in on the strip.** Zoom in, Zoom out and Whole show sit under the strip, or pinch (Ctrl+scroll) on it.
+Zoomed in, drag the strip or swipe sideways to move along, and every cut row has "Zoom here" for 4 seconds
+either side of that cut. The close-up is drawn from the sound itself, down to 2 seconds across, so a click
+places the spot to the hundredth of a second.
+
+**Frame the cover.** On the sleeve, "Crop and zoom" opens the chosen cover over the whole uncropped picture.
+Drag to move it, zoom with the slider, the buttons or a pinch, and zoom out past the picture for white around
+it ("Whole picture" fits it all). "Use this crop" adds it as a new cover, "Your crop", and picks it. The fields
+run Album, Album artist, Artist, Date, Genre, Venue; Album artist stays empty unless it differs from the artist.
+
+**Level, if you want it louder.** Off by default: the album sounds exactly like the source. On the sleeve,
+"Raise the level" makes one volume change for the whole album toward -14 LUFS (streaming level), stopping before
+any peak passes -1 dBTP, and changes nothing else. "Louder, gentle limiter" goes up to 3 dB further, with a
+limiter holding only the loudest peaks under -1 dBTP. Every track gets the same change, the Original files are
+never touched, and the quality check says exactly what was done. No EQ, compression or noise removal.
+
+**Tags that travel.** Titles, album, album artist, artist, date, genre, track numbers and the cover live inside
+each file, nowhere else: ID3v2.3 for MP3 (the form Apple Music and Windows read best), Vorbis comments and a
+picture block for FLAC. The art inside is a plain 1600 px JPEG; the full-size picture sits beside the songs as
+`cover.jpg`. Every file's tags are read back after pressing.
+
+**The first time it opens** it shows how it works in five steps and asks where pressed albums should go.
 
 **A playlist.** Paste a YouTube playlist link and it asks once: one album from the whole playlist (suggested),
 or one album per video, one after another. You can untick videos you don't want. Private and deleted videos

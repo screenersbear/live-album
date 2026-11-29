@@ -19,6 +19,15 @@ playwright = pytest.importorskip("playwright.sync_api")
 
 @pytest.fixture
 def window(tmp_path):
+    yield from _open(tmp_path, through_intro=True)
+
+
+@pytest.fixture
+def first_window(tmp_path):
+    yield from _open(tmp_path, through_intro=False)
+
+
+def _open(tmp_path, through_intro):
     env = {**os.environ, "PYTHONPATH": str(ROOT / "engine"), "LIVEALBUM_HOME": str(tmp_path / "home"),
            "BRAIN_CONNECTED_DIR": str(tmp_path / "brain")}
     server = subprocess.Popen([sys.executable, "-m", "livealbum", "serve"], env=env, stdout=subprocess.PIPE, text=True)
@@ -34,7 +43,11 @@ def window(tmp_path):
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(url)
-            page.wait_for_selector("#link")
+            if through_intro:
+                page.locator("#intro-start").click()
+                page.wait_for_selector("#link")
+            else:
+                page.wait_for_selector("#intro-start")
             yield page, tmp_path / "home"
             browser.close()
             assert not errors, errors
@@ -125,3 +138,93 @@ def test_a_failure_is_plain_with_the_detail_one_tap_away(window, tmp_path):
     page.wait_for_selector(".details pre")
     assert "NoSound" in page.inner_text(".details pre")
     assert page.inner_text("#show-details") == "Hide details"
+
+
+def test_the_strip_zooms_and_the_cover_can_be_framed(window, tmp_path):
+    page, _ = window
+    source, _ = show("club", 7, "pcm")
+    page.evaluate("s => startWith(s)", str(source))
+    page.wait_for_selector(".tracks", timeout=600000)
+    showing = lambda: page.inner_text("#wave-showing")  # noqa: E731
+    assert showing() == "Showing the whole show"
+    assert page.locator("#zoom-out").is_disabled() and page.locator("#zoom-whole").is_disabled()
+    assert not page.locator("#wave-scroll").is_visible()
+    page.locator("#zoom-in").click()
+    assert showing().startswith("Showing ") and showing() != "Showing the whole show"
+    assert page.locator("#wave-scroll").is_visible() and not page.locator("#zoom-out").is_disabled()
+    # The zoom row lines up: every control on one line, none over the strip.
+    wave = page.locator(".wave").bounding_box()
+    mids = [page.locator(s).bounding_box() for s in ("#zoom-out", "#zoom-in", "#zoom-whole", "#wave-scroll")]
+    assert all(abs((m["y"] + m["height"] / 2) - (mids[0]["y"] + mids[0]["height"] / 2)) < 3 for m in mids)
+    assert all(m["y"] >= wave["y"] + wave["height"] for m in mids)
+
+    # Zoom here on a cut: 8 seconds around it, drawn from the finer shape.
+    page.locator(".cut").first.get_by_role("button", name="Zoom here").click()
+    cut = page.evaluate("LA.job.tracks[1].start")
+    view = page.evaluate("[LA.waveView.start, LA.waveView.end]")
+    assert abs(view[1] - view[0] - 8) < 1e-6 and view[0] <= cut <= view[1]
+    page.wait_for_function("LA.fine && LA.fine.peaks.length > 500 && LA.fine.from <= LA.waveView.start", timeout=10000)
+    # A click picks a spot inside the zoomed stretch, to the hundredth.
+    page.locator(".wave").click(position={"x": wave["width"] * 0.25, "y": 40})
+    spot = page.evaluate("LA.playhead")
+    assert abs(spot - (view[0] + 2)) < 0.05
+    # Dragging moves along without moving the spot.
+    page.mouse.move(wave["x"] + wave["width"] * 0.6, wave["y"] + 40)
+    page.mouse.down()
+    page.mouse.move(wave["x"] + wave["width"] * 0.35, wave["y"] + 40, steps=6)
+    page.mouse.up()
+    moved = page.evaluate("[LA.waveView.start, LA.waveView.end]")
+    assert moved[0] > view[0] + 1 and abs(page.evaluate("LA.playhead") - spot) < 1e-9
+    page.locator("#zoom-whole").click()
+    assert showing() == "Showing the whole show"
+
+    # The cover: his own picture, framed by hand, zoomed out past its edges.
+    pic = tmp_path / "wide.jpg"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=orange:s=1600x900:d=1",
+                    "-frames:v", "1", str(pic)], check=True)
+    page.evaluate("p => api('/api/cover', {path: p}).then(o => { LA.draft.cover = o.picked; render(o); })", str(pic))
+    page.get_by_role("button", name="Next: the sleeve").first.click()
+    labels = page.eval_on_selector_all(".sleeve-form label", "xs => xs.map(x => x.firstChild.textContent)")
+    assert labels == ["Album", "Album artist", "Artist", "Date", "Genre", "Venue"]
+    assert page.get_attribute(".sleeve-form label:nth-child(2) input", "placeholder") == "Same as the artist"
+    page.locator("#adjust-crop").click()
+    page.wait_for_selector(".crop-frame img")
+    page.wait_for_function("document.querySelector('.crop-frame img').style.width !== ''")
+    page.get_by_role("button", name="Zoom in").click()
+    assert page.evaluate("LA.crop.zoom") == pytest.approx(1.25)
+    frame = page.locator(".crop-frame").bounding_box()
+    page.mouse.move(frame["x"] + frame["width"] / 2, frame["y"] + frame["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(frame["x"] + frame["width"] * 0.7, frame["y"] + frame["height"] / 2, steps=5)
+    page.mouse.up()
+    assert page.evaluate("LA.crop.x") == pytest.approx(0.2, abs=0.02)
+    page.get_by_role("button", name="Whole picture").click()
+    assert page.evaluate("LA.crop.zoom") == pytest.approx(900 / 1600, abs=1e-3)
+    page.get_by_role("button", name="Zoom out").click()
+    page.get_by_role("button", name="Use this crop").click()
+    page.wait_for_function("LA.job.covers.some(c => c.from === 'Your crop')")
+    made = page.evaluate("LA.job.covers.find(c => c.from === 'Your crop')")
+    assert made["crop"]["zoom"] == pytest.approx(0.45, abs=1e-3)
+    assert page.evaluate("LA.draft.cover") == made["id"]
+    assert page.inner_text(".cover-from") == "Your crop"
+
+
+def test_the_first_run_explains_then_asks_where_albums_go(first_window):
+    page, home = first_window
+    steps = page.eval_on_selector_all(".intro-steps h3", "xs => xs.map(x => x.textContent)")
+    assert steps == ["Drop a show in", "It listens", "You check the setlist", "The sleeve", "Press it"]
+    assert "where should pressed albums go" in page.inner_text(".intro-last").lower()
+    assert page.inner_text("#intro-where").endswith("Live Album")
+    row = [page.locator(s).bounding_box() for s in ("#intro-where", "#intro-pick", "#intro-start")]
+    assert all(abs((b["y"] + b["height"] / 2) - (row[1]["y"] + row[1]["height"] / 2)) < 3 for b in row)
+    page.locator("#intro-start").click()
+    page.wait_for_selector("#link")
+    assert settings_saved(home)["seen_intro"] is True
+    page.reload()
+    page.wait_for_selector("#link")
+    assert page.locator("#intro-start").count() == 0, "shown once, not every launch"
+
+
+def settings_saved(home):
+    import json
+    return json.loads((home / "settings.json").read_text())

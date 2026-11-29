@@ -55,6 +55,8 @@ def main(out, parts):
             page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(url)
+            page.wait_for_selector("#intro-start")
+            page.locator("#intro-start").click()
             page.wait_for_selector("#link")
             page.evaluate("list => addParts(list)", [str(x) for x in parts])
             page.wait_for_timeout(600)

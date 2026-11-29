@@ -73,8 +73,11 @@ def _id3(path, f, cover):
     if f["venue"]:
         tags.add(TXXX(encoding=3, desc="VENUE", text=f["venue"]))
     if cover:
-        tags.add(APIC(encoding=3, mime="image/jpeg", type=3, desc="Front cover", data=Path(cover).read_bytes()))
-    tags.save(path, v2_version=4)
+        # Written the way iTunes writes it: Latin-1, no description, front cover.
+        tags.add(APIC(encoding=0, mime="image/jpeg", type=3, desc="", data=Path(cover).read_bytes()))
+    # ID3v2.3, not 2.4: Apple Music shows art from 2.3 tags reliably and has skipped it in some 2.4 tags.
+    tags.update_to_v23()
+    tags.save(path, v2_version=3)
 
 
 def _mp4(path, f, cover):

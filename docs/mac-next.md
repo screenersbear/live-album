@@ -41,4 +41,16 @@ clapping, a room murmur), as Opus, AAC and lossless sources. These need your Mac
     venue and date fill from setlist.fm. A different count is said plainly. (setlist.fm couldn't be reached
     from where this was built, so a real page is checked here first.)
 18. **Details.** If anything fails, the message is one plain sentence; "Details" shows the full log to copy.
-
+19. **Zoom the strip.** On the setlist, press Zoom in a few times, pinch on the trackpad, swipe sideways, and
+    drag the strip: it should follow smoothly and the "Showing" line should say what's on screen. "Zoom here" on
+    a cut should show 4 s either side. Click a spot, Add a cut here, then Listen to the cut.
+20. **Frame the cover.** On the sleeve, press "Crop and zoom", drag the picture, pinch to zoom, press
+    "Whole picture" then zoom out once more: white shows around it. "Use this crop", press it, and check the
+    album's `cover.jpg` and the art in Music match the square you framed.
+21. **Cover in Apple Music.** Press any show with a cover, add an MP3 to Music (or play it there): the art
+    should show. Copy one MP3 and one FLAC to the Windows PC: Explorer's Details and Media Player should show
+    the title, album, album artist and cover.
+22. **First run.** On the next launch, the "How Live Album works" page should show once. "Choose a folder"
+    opens the Mac's folder picker; Start saves it, and the page doesn't show again.
+23. **Level.** Press a quiet phone recording with "Louder, gentle limiter". The last screen and
+    `Quality check.txt` should say how much it was raised and that the loudest peak is at or under -1.0 dBTP.

@@ -77,7 +77,7 @@ def original(source, stream, t, out, rate):
             "-avoid_negative_ts", "make_zero", *extra, str(out)])
 
 
-def press(job, meta, formats, folder, progress=None, should_stop=None):
+def press(job, meta, formats, folder, progress=None, should_stop=None, gain=None):
     """Write every file. Returns {format: [paths in track order]}."""
     tracks = kept(job["tracks"])
     folder = Path(folder)
@@ -86,7 +86,7 @@ def press(job, meta, formats, folder, progress=None, should_stop=None):
         plan.remove("original")
     out = {f: [] for f in plan}
     total, done = max(1, len(tracks) * len(plan)), 0
-    gain = headroom(job.get("peak"))
+    gain = headroom(job.get("peak")) if gain is None else gain
     job["gain_db"] = gain
     for fmt in plan:
         sub = folder / {"flac": "FLAC", "mp3": "MP3", "original": "Original"}[fmt]

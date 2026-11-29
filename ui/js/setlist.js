@@ -26,13 +26,22 @@ function cutRow(job, i) {
   };
   const hear = el("button", { class: "ring small", type: "button" }, icon("play", "fill"), "Listen to the cut");
   hear.addEventListener("click", () => { LA.focusCut = i; Player.play(hear, t.start - 4, 8, `Playing 4 s either side of cut ${i}`); });
+  const look = el("button", { class: "ring small", type: "button", title: "Zoom the strip in on this cut" }, icon("zoom"), "Zoom here");
+  look.addEventListener("click", () => {
+    flash(look);
+    LA.focusCut = i;
+    LA.playhead = t.start;
+    setWaveView(job, t.start - 4, 8);
+    document.querySelector(".wave")?.scrollIntoView({ block: "center", behavior: "smooth" });
+    stamp(`Zoomed in on cut ${i}, 4 s either side`);
+  });
   const join = el("button", { class: "ring small", type: "button", title: "Make these one track" }, icon("join"), "Join");
   join.addEventListener("click", () => edit(join, { do: "join", index: i }, `Joined tracks ${i} and ${i + 1}`));
   return el("div", { class: "cut" },
     el("span", {}),
     el("span", { class: "where" }, icon("cut"), el("span", { class: "mono" }, clock(t.start, true))),
     el("div", { class: "nudges" }, move(-1, "1 second earlier"), move(-0.1, "a tenth earlier"),
-      move(0.1, "a tenth later"), move(1, "1 second later"), hear),
+      move(0.1, "a tenth later"), move(1, "1 second later"), hear, look),
     el("span", {}),
     join);
 }
@@ -74,18 +83,18 @@ function setlistScreen(job) {
   const flagged = job.tracks.filter((t) => t.check).length;
   const next = el("button", { class: "ring go", type: "button" }, "Next: the sleeve");
   next.addEventListener("click", () => { flash(next); Player.stop(); LA.view = "sleeve"; render(job); stamp("On to the sleeve"); });
-  const canvas = el("canvas", { class: "wave", "aria-label": "The whole show. Click to choose a spot." });
+  const canvas = el("canvas", { class: "wave", "aria-label": "The show. Click to choose a spot; drag to move along when zoomed in." });
   const at = el("span", { class: "mono soft" }, LA.playhead != null ? `Spot: ${clock(LA.playhead, true)}` : "Click the strip to choose a spot");
   const hear = el("button", { class: "ring small", type: "button", disabled: LA.playhead == null }, icon("play", "fill"), "Listen here");
   hear.addEventListener("click", () => Player.play(hear, LA.playhead, 10, `Playing from ${clock(LA.playhead)}`));
   const add = el("button", { class: "ring small", type: "button", disabled: LA.playhead == null }, icon("plus"), "Add a cut here");
   add.addEventListener("click", () => edit(add, { do: "add", seconds: LA.playhead }, `Added a cut at ${clock(LA.playhead, true)}`));
-  canvas.addEventListener("click", (e) => {
+  const zoom = waveZoom(canvas, job, (e) => {
     LA.playhead = waveTime(canvas, e, job);
-    drawWave(canvas, job, LA.playhead, LA.focusCut);
+    redrawWave();
     at.textContent = `Spot: ${clock(LA.playhead, true)}`;
     hear.disabled = add.disabled = false;
-    stamp(`Spot set at ${clock(LA.playhead)}`);
+    stamp(`Spot set at ${clock(LA.playhead, true)}`);
   });
   const legend = el("div", { class: "legend" }, ["song", "banter", "crowd", "other"].map((k) =>
     el("span", {}, el("i", { class: `swatch sw-${k}` }), TYPE_WORDS[k])),
@@ -103,15 +112,13 @@ function setlistScreen(job) {
           (flagged ? `${flagged} marked to listen to.` : "Nothing marked to listen to.") + " " + notes.join(" "))),
       next),
     el("div", { class: "wave-wrap" }, canvas),
+    zoom,
     el("div", { class: "wave-tools" }, hear, add, at, legend),
     list,
     el("div", { class: "foot" }, el("p", { class: "soft" }, "Every cut lands on a zero crossing between samples, so nothing clicks."), next.cloneNode(true)));
   page.querySelector(".foot .ring").addEventListener("click", () => next.click());
-  requestAnimationFrame(() => drawWave(canvas, job, LA.playhead, LA.focusCut));
+  requestAnimationFrame(redrawWave);
   return page;
 }
 
-window.addEventListener("resize", () => {
-  const canvas = document.querySelector(".wave");
-  if (canvas && LA.job) drawWave(canvas, LA.job, LA.playhead, LA.focusCut);
-});
+window.addEventListener("resize", redrawWave);

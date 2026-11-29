@@ -16,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 from . import brain as brain_mod
-from . import extract, fetch, jobs, settings
+from . import extract, fetch, jobs, settings, waveform
 
 UI = os.environ.get("LIVEALBUM_UI") or os.path.join(os.path.dirname(__file__), "..", "..", "ui")
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml",
@@ -110,8 +110,11 @@ def _post(route, body):
             return {"picked": None}
         made = job().add_cover(picked)
         return {"picked": made["id"], **job().view()}
+    if route == "/api/cover/crop":
+        made = job().crop_cover(body.get("id", ""), body.get("zoom", 1), body.get("x", 0), body.get("y", 0))
+        return {"picked": made["id"], **job().view()}
     if route == "/api/make":
-        job().make(body.get("album", {}), body.get("formats", {}), body.get("cover"))
+        job().make(body.get("album", {}), body.get("formats", {}), body.get("cover"), body.get("level", "off"))
         return job().view()
     if route == "/api/choose":
         return {"picked": _choose(body.get("kind", "video"))}
@@ -168,6 +171,13 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {**settings.load(), "mac": platform.system() == "Darwin"})
         if path == "/api/brain":
             return self._send(200, brain().view())
+        if path == "/api/peaks":
+            data = job().data
+            if not data:
+                raise ValueError("Not ready yet.")
+            start, end = float(query.get("from", ["0"])[0]), float(query.get("to", ["0"])[0])
+            bars = int(float(query.get("bars", ["1200"])[0]))
+            return self._send(200, waveform.window_peaks(data["listen"], start, min(end, data["duration"]), bars))
         if path == "/media/listen":
             data = job().data
             if not data:
@@ -180,10 +190,10 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, handle.read(), "audio/wav")
         if path == "/media/cover":
             wanted = query.get("id", [""])[0]
-            size = "small" if query.get("size", [""])[0] == "small" else "file"
+            size = {"small": "small", "full": "full"}.get(query.get("size", [""])[0], "file")
             for c in job().covers:
                 if c["id"] == wanted:
-                    with open(c[size], "rb") as handle:
+                    with open(c.get(size) or c["file"], "rb") as handle:
                         return self._send(200, handle.read(), "image/jpeg")
             return self._send(404, {"error": "No such cover"})
         return self._send(404, {"error": "Not found"})
