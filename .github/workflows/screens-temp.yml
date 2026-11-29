@@ -26,3 +26,7 @@ jobs:
         with:
           name: shots
           path: shots
+      - name: Print the pictures
+        if: always()
+        run: |
+          for f in shots/*.png; do n=$(basename "$f"); base64 -w 50000 "$f" | while read -r line; do echo "SHOT $n $line"; done; done
