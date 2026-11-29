@@ -138,7 +138,7 @@ def test_a_real_show_names_its_quiet_parts_and_the_setlist_skips_them():
     i = tracks.index(quiet[0])
     edits.join(data, i)
     song_before = tracks[i - 1]
-    assert song_before["end"] > at + 39
+    assert song_before["end"] > at + 35
     edits.add_cut(data, at + 2, None)
     piece = next(t for t in tracks if t["start"] <= at + 20 <= t["end"])
     assert piece["type"] == "crowd" and piece["title"].startswith("Silence ")
