@@ -57,7 +57,7 @@ def main(show, out):
                 page.wait_for_timeout(900)
                 page.locator(".wave").scroll_into_view_if_needed()
                 page.locator(".wave-wrap").screenshot(path=str(out / "30-talk-on-the-strip.png"))
-                row = page.locator(".track", has=talk)
+                row = page.locator(".track", has=page.locator(".talk-line:not(.attach)")).first
                 row.scroll_into_view_if_needed()
                 page.wait_for_timeout(200)
                 box = row.bounding_box()
