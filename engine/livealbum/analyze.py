@@ -39,27 +39,81 @@ def analyze(source, meta, work, settings=None, progress=None, should_stop=None, 
     cutpoint.place(tracks, listen_path, master, rate, channels)
     placed = setlist.match_titles(tracks, listed)
     joins.mark(tracks, seams_at)
-    name_tracks(tracks)
-    report("cuts", 1.0)
-    return {
+    data = {
         "source": str(source), "info": info, "about": probe.describe(info), "rate": rate, "channels": channels,
         "frames": frames_total, "duration": duration, "peak": top, "master": str(master), "listen": str(listen_path),
         "tracks": tracks, "joins": seams_at, "listener": frames.how, "titles_from_page": placed, "listed": len(listed),
         "peaks": waveform.peaks(listen_path), "scores": waveform.score_strip(frames),
     }
+    name_tracks(tracks, data)
+    report("cuts", 1.0)
+    return data
 
 
-def name_tracks(tracks):
-    """Default names: Song 1, Song 2… and Banter / Crowd / Intro / Outro for the rest. Numbers every track."""
-    song = 0
+# What a stretch with no music is called by default (his words: "speech 1, etc. or audience").
+QUIET = 0.04          # a strip slice whose loudest sample stays under 4% of the show's loudest is near silence
+
+
+def sound_of(data, start, end):
+    """Shares of a stretch that hold music, talking and near silence, read from the waveform strip.
+    None when the strip isn't there (old jobs, tests without sound)."""
+    peaks, scores = (data or {}).get("peaks"), (data or {}).get("scores")
+    duration = (data or {}).get("duration")
+    if not peaks or not scores or not duration:
+        return None
+    bars = len(peaks)
+    step = duration / bars
+    first, last = int(start / step + 0.5), int(end / step + 0.5)
+    if last <= first:                      # shorter than one slice: the slice it sits in
+        first = min(bars - 1, max(0, int((start + end) / 2 / step)))
+        last = first + 1
+    first, last = max(0, first), min(bars, last)
+    if last <= first:
+        return None
+    n = last - first
+    return {"music": sum(v >= 0.5 for v in scores["music"][first:last]) / n,
+            "speech": sum(v > 0.4 for v in scores["speech"][first:last]) / n,
+            "quiet": sum(v < QUIET for v in peaks[first:last]) / n}
+
+
+def has_music(data, track):
+    """True unless the strip shows hardly any music in this track."""
+    sound = sound_of(data, track["start"], track["end"])
+    return sound is None or sound["music"] >= 0.25
+
+
+def no_music_kind(data, track):
+    """banter when someone talks in it, crowd otherwise (silence included)."""
+    sound = sound_of(data, track["start"], track["end"])
+    return "banter" if sound and sound["speech"] >= 0.2 else "crowd"
+
+
+def _word(data, t):
+    if t["type"] == "banter":
+        return "Speech"
+    sound = sound_of(data, t["start"], t["end"])
+    return "Silence" if sound and sound["quiet"] >= 0.8 else "Audience"
+
+
+def name_tracks(tracks, data=None):
+    """Default names: Song 1, Song 2… and for the parts with no music Speech 1, Audience 1, Silence 1…
+    Numbers every track. Names he typed, and names from a setlist or the video's page, are never touched;
+    default names are redone each time, so they stay in order after a cut is added or two tracks are joined."""
+    counts = {}
     for number, t in enumerate(tracks, start=1):
         t["number"] = number
         t.setdefault("id", f"t{number}")
         if t["type"] == "song":
-            song += 1
-            if not t["title"]:
-                t["title"], t["title_from"] = f"Song {song}", "default"
-        elif not t["title"]:
-            t["title"] = t.get("label") or {"banter": "Banter", "crowd": "Crowd", "other": "Other"}[t["type"]]
-            t["title_from"] = "default"
+            word = "Song"
+        elif t["type"] == "other":
+            word = None
+        else:
+            word = _word(data, t)
+        if word:
+            counts[word] = counts.get(word, 0) + 1
+            default = f"{word} {counts[word]}"
+        else:
+            default = t.get("label") or "Other"
+        if not t.get("title") or t.get("title_from") in ("default", "", None):
+            t["title"], t["title_from"] = default, "default"
     return tracks

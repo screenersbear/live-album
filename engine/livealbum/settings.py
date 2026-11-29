@@ -6,7 +6,8 @@ from pathlib import Path
 DEFAULTS = {
     "output": "~/Music/Live Album",
     "min_song": 20,          # seconds of music before it counts as a song
-    "banter_min": 20,        # a gap this long or longer gets its own track
+    "banter_min": 20,        # applause or silence this long or longer between songs gets its own track
+    "talk_min": 60,          # talking this long or longer gets its own track; shorter stays on the song before
     "keep_banter": True,     # press banter and crowd tracks too
     "seen_intro": False,     # the first-run overview has been read (it ends by choosing where albums go)
 }

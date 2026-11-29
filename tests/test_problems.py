@@ -29,6 +29,14 @@ def _ff(*args):
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *args], check=True)
 
 
+def _sound_seconds(path):
+    """How long a file's sound really is, by decoding it. A video's container can say it runs longer than its
+    sound (the picture goes on a little past it), so the joined sound is measured against this."""
+    out = subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-i", str(path), "-vn", "-ac", "1",
+                          "-ar", "48000", "-f", "f32le", "-"], capture_output=True, check=True).stdout
+    return len(out) / 4 / 48000
+
+
 # The link --------------------------------------------------------------------------------------------
 def test_a_mix_is_one_video_and_real_playlists_stay_playlists():
     assert fetch.is_mix(HIS_LINK)
@@ -167,8 +175,9 @@ def test_a_duplicated_part_is_left_out(two_parts, tmp_path):
     shutil.copyfile(second, again)
     _, info, joined = joins.combine([(f, probe.probe(f)) for f in (first, second, again)], tmp_path / "join")
     assert info["left_out"] == [3] and info["parts"] == 2
-    expected = probe.probe(first)["duration"] + probe.probe(second)["duration"]
-    assert abs(info["duration"] - expected) < 0.5
+    expected = _sound_seconds(first) + _sound_seconds(second)
+    said = [probe.probe(f)["duration"] for f in (first, second)]
+    assert abs(info["duration"] - expected) < 0.5, (info["duration"], expected, said)
     assert [j["part"] for j in joined] == [2]
 
 
@@ -200,8 +209,9 @@ def test_joins_work_with_an_ffmpeg_that_has_no_soxr(two_parts, tmp_path, monkeyp
     assert "soxr" not in extract.resample(48000)
     first, second = two_parts
     master, info, joined = joins.combine([(f, probe.probe(f)) for f in (first, second)], tmp_path / "join")
-    expected = probe.probe(first)["duration"] + probe.probe(second)["duration"]
-    assert abs(info["duration"] - expected) < 0.5 and len(joined) == 1
+    expected = _sound_seconds(first) + _sound_seconds(second)
+    said = [probe.probe(f)["duration"] for f in (first, second)]
+    assert abs(info["duration"] - expected) < 0.5 and len(joined) == 1, (info["duration"], expected, said)
 
 
 def test_no_step_asks_for_soxr_by_name():

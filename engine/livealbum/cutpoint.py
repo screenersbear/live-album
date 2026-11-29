@@ -82,10 +82,13 @@ def place(tracks, listen_path, master, rate, channels):
             cut = (lo + hi) / 2 if hi > lo else hi
             nxt["check"] = nxt["check"] or "This song may run straight on from the last one. Listen to the cut."
         elif prev["type"] == "song" and nxt["type"] == "song":
-            talk = nxt.get("talk_start")
-            if talk is not None and lo < talk < hi:
-                # A short word before the song: it opens the next track, the applause closes the last.
-                cut = quietest(samples, max(lo, talk - 1.0), min(hi, talk + 0.2))
+            talk = prev.get("tail_talk")
+            if talk:
+                # Talking under a minute stays on the end of the song before (his rule): cut after the last
+                # word, before the next song's first note.
+                a = min(max(lo, talk[1] + 0.2), hi - 0.3)
+                cut = quietest(samples, a, hi, prefer_late=1.5)
+                _mark_talk(prev, samples, master, rate, channels, lo, talk, cut)
             else:
                 # The applause stays with the song before: cut late in the gap, at its quietest.
                 cut = quietest(samples, lo + max(0.3, 0.4 * (hi - lo)), hi, prefer_late=1.5)
@@ -99,5 +102,22 @@ def place(tracks, listen_path, master, rate, channels):
         sample = zero_crossing(master, rate, channels, cut)
         prev["end"] = nxt["start"] = sample / rate
         nxt["start_sample"] = sample
+    last = tracks[-1]
+    if last["type"] == "song" and last.get("tail_talk") and "music_end" in last:
+        lo = max(last["music_end"], tail_end(samples, last["music_end"], last["end"]))
+        _mark_talk(last, samples, master, rate, channels, lo, last["tail_talk"], last["end"])
     tracks[0]["start"], tracks[0]["start_sample"] = 0.0, 0
     return tracks
+
+
+def _mark_talk(song, samples, master, rate, channels, lo, talk, before):
+    """Where the talking on the end of a song starts, on a zero crossing between the last note and the first
+    word, for "Cut out the talking". Nothing is cut here."""
+    a, b = max(lo, talk[0] - 1.0), min(talk[0] + 0.2, before - 0.5)
+    if b - a < 0.05:
+        a, b = lo, min(lo + 0.5, before - 0.5)
+    if b - a < 0.05:
+        return
+    sample = zero_crossing(master, rate, channels, quietest(samples, a, b))
+    if song["start"] + 1.0 < sample / rate < before - 0.5:
+        song["talk_at"] = sample / rate

@@ -108,5 +108,5 @@ const Player = {
   },
 };
 
-const TYPE_WORDS = { song: "Song", banter: "Banter", crowd: "Crowd", other: "Other" };
+const TYPE_WORDS = { song: "Song", banter: "Speech", crowd: "Audience", other: "Other" };
 const TYPE_ICONS = { song: "disc", banter: "talk", crowd: "crowd", other: "other" };

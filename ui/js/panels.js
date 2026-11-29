@@ -64,12 +64,13 @@ function settingsPanel(s) {
   const keep = el("button", { class: "toggle" + (s.keep_banter ? " on" : ""), type: "button" },
     s.keep_banter ? icon("check") : null, s.keep_banter ? "On" : "Off");
   keep.addEventListener("click", () => save(keep, { keep_banter: !s.keep_banter },
-    s.keep_banter ? "Banter and crowd tracks will be left off" : "Banter and crowd tracks will be pressed"));
+    s.keep_banter ? "Speech and audience tracks will be left off" : "Speech and audience tracks will be pressed"));
   return el("div", {},
     el("div", { class: "set-row" }, el("b", {}, "Albums go to"),
       el("div", { class: "two" }, el("span", { class: "mono" }, s.output), where)),
-    number("banter_min", "Talk gets its own track after", "Seconds of talk or crowd between songs before it becomes a track."),
+    number("talk_min", "Talking gets its own track after", "Seconds of talking between songs. Shorter talk stays on the end of the song before."),
+    number("banter_min", "Applause or silence gets its own track after", "Seconds of crowd or quiet between songs before it becomes a track."),
     number("min_song", "Shortest song", "Seconds of music before it counts as a song."),
-    el("div", { class: "set-row" }, el("b", {}, "Press banter and crowd tracks"),
+    el("div", { class: "set-row" }, el("b", {}, "Press speech and audience tracks"),
       el("div", { class: "two" }, el("span", { class: "note" }, "You can still untick any track on the setlist."), keep)));
 }

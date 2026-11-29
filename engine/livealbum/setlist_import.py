@@ -13,6 +13,7 @@ import urllib.request
 from datetime import datetime
 from urllib.parse import urlsplit
 
+from .analyze import has_music, name_tracks, no_music_kind
 from .problems import Plain
 
 NUMBER = re.compile(r"^\s*(?:#|no\.?\s*)?\d{1,3}\s*(?:[.):\]\-–—]+|\s)\s*", re.I)
@@ -21,12 +22,15 @@ TIME = re.compile(r"[\[(]?\b(?:\d{1,2}:)?\d{1,2}:\d{2}\b[\])]?")
 HEADER = re.compile(r"^\s*(?:encore(?:\s*\d+|\s+break)?|set\s*(?:\d+|one|two|three|list)|setlist|main\s+set|"
                     r"intermission|interval|break|tape|intro tape)\s*[:.\-–—]?\s*$", re.I)
 LEAD_HEADER = re.compile(r"^\s*(?:encore(?:\s*\d+)?|e\d+|set\s*\d+)\s*[:\-–—]\s*", re.I)
+# A line that only says there was talking, crowd or quiet here is not a song, so it takes no song's place.
+NOT_A_SONG = re.compile(r"^\s*(?:speech|banter|talk(?:ing)?|crowd|audience|applause|silence|tuning|"
+                        r"crowd noise|stage talk)\s*\d*\s*$", re.I)
 TAIL_JUNK = re.compile(r"\s*(?:play video|\(\s*\))\s*$", re.I)
 
 
 def _tidy(line):
     line = html.unescape(line).replace(" ", " ").strip()
-    if not line or HEADER.match(line):
+    if not line or HEADER.match(line) or NOT_A_SONG.match(line):
         return ""
     line = BULLET.sub("", line)
     line = NUMBER.sub("", line)
@@ -34,7 +38,7 @@ def _tidy(line):
     line = TIME.sub("", line)
     line = TAIL_JUNK.sub("", line)
     line = re.sub(r"\s{2,}", " ", line).strip(" \t-–—:|.\"“”")
-    return "" if HEADER.match(line) else line[:120]
+    return "" if HEADER.match(line) or NOT_A_SONG.match(line) else line[:120]
 
 
 def from_text(text):
@@ -98,12 +102,25 @@ def read(text, get=_get):
 
 
 def apply(data, album, imported):
-    """Titles in order onto the kept song tracks; banter and crowd keep their names. Returns one plain line."""
-    songs = [t for t in data["tracks"] if t["type"] == "song" and t.get("keep", True) is not False]
-    titles = imported["songs"]
+    """Titles in order onto the kept song tracks. Parts with no music (silence, talking, crowd) are skipped:
+    they get no song title, keep their Speech / Audience / Silence names, and can still be named by hand.
+    Returns one plain line."""
     for t in data["tracks"]:
         if t.get("setlist_gap"):
             t["check"], t["setlist_gap"] = "", False
+    skipped = []
+    for t in data["tracks"]:
+        # A track marked a song that the strip shows has no music in it (a cut that split off silence, say)
+        # is not a song. He can always type it back to a song, and then it counts.
+        if t["type"] == "song" and t.get("keep", True) is not False and not t.get("type_from") \
+                and not has_music(data, t):
+            t["type"], t["label"] = no_music_kind(data, t), ""
+            if t.get("title_from") in ("default", "setlist", "", None):
+                t["title"], t["title_from"] = "", ""
+            skipped.append(t)
+    name_tracks(data["tracks"], data)
+    songs = [t for t in data["tracks"] if t["type"] == "song" and t.get("keep", True) is not False]
+    titles = imported["songs"]
     for track, title in zip(songs, titles):
         track["title"], track["title_from"] = title, "setlist"
     for track in songs[len(titles):]:
@@ -127,4 +144,12 @@ def apply(data, album, imported):
     elif len(titles) < len(songs):
         said = (f"Setlist has {len(titles)} songs, the show has {len(songs)}. {placed} placed in order; "
                 f"the last {len(songs) - placed} are marked for you to name.")
+    quiet = [t for t in data["tracks"] if t["type"] in ("banter", "crowd")]
+    if quiet:
+        said += f" {len(quiet)} part{'s' if len(quiet) != 1 else ''} with no music skipped."
+    if skipped:
+        nums = ", ".join(str(t["number"]) for t in skipped)
+        said += (f" Track{'s' if len(skipped) != 1 else ''} {nums} had no music in "
+                 f"{'them' if len(skipped) != 1 else 'it'}, so {'they are' if len(skipped) != 1 else 'it is'} "
+                 f"no longer counted as a song.")
     return said

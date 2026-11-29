@@ -259,8 +259,12 @@ body.with-panel main { margin-right: 400px; }
 .stop-note p { margin: 0 0 20px; }
 .stop-note .ring.go { min-width: 120px; }
 
-/* Import a setlist, on the sleeve */
-.setlist-import { margin: 20px 0 6px; }
+/* Import a setlist and cut out the talking, on the setlist screen where the songs are named */
+.setlist-import { margin: 18px 0 4px; }
+.talk-part { display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; margin: 8px 0 16px; }
+.talk-part .check-row { display: flex; gap: 8px; align-items: center; cursor: pointer; white-space: nowrap; }
+.talk-part input { width: 18px; height: 18px; accent-color: var(--green); }
+#talk-said { margin: 0; max-width: 72ch; }
 .setlist-import > .btn-row { align-items: center; }
 #setlist-said { margin: 0; max-width: 52ch; }
 .import { margin-top: 12px; display: grid; gap: 10px; }

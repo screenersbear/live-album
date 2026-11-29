@@ -7,10 +7,12 @@ Rules (his words: cuts always accurate, never blend songs; banter or long non-mu
 - Between two songs, a gap shorter than `banter_min` gets one cut, at its quietest point. The applause
   stays with the song before it, like a live record.
 - A longer gap becomes its own track: banter when someone talks, crowd when it is only noise.
+- Talking between songs that lasts under `talk_min` (a minute) stays on the end of the song before, never at the
+  start of the next one (his rule, Nov 29). Where it starts is kept, so "Cut out the talking" can lift it out.
 """
 import numpy as np
 
-DEFAULTS = {"min_song": 20.0, "banter_min": 20.0, "break_min": 2.0}
+DEFAULTS = {"min_song": 20.0, "banter_min": 20.0, "talk_min": 60.0, "break_min": 2.0}
 
 
 def smooth(values, width):
@@ -111,6 +113,12 @@ def first_talk(frames, a_end, b_start):
     return None
 
 
+def last_talk(frames, a_end, b_start):
+    """Seconds where the last talking inside a gap stops."""
+    idx = np.where((frames.times > a_end) & (frames.times < b_start) & (frames.speech > 0.4))[0]
+    return float(frames.times[idx[-1]] + 0.49) if len(idx) else None
+
+
 def crowd_fades(frames, a_end, b_start):
     """Seconds where the applause after a song dies down, or None if there was none."""
     idx = np.where((frames.times > a_end) & (frames.times < b_start))[0]
@@ -153,8 +161,11 @@ def plan(frames, duration, settings=None, seams=None):
             tracks.append(_track("song", b_start, b_end, "Songs run together here. Listen to the cut."))
             tracks[-1]["segue"] = True
             continue
-        if gap >= settings["banter_min"]:
-            talk = first_talk(frames, a_end, b_start)
+        talk = first_talk(frames, a_end, b_start)
+        # Talking under a minute stays with the song before. Only longer talk, or a long stretch of crowd or
+        # silence, gets its own track.
+        own = gap >= settings["banter_min"] and (talk is None or b_start - talk >= settings["talk_min"])
+        if own:
             fade = crowd_fades(frames, a_end, b_start)
             # Talk opens the banter track. With no talk, up to 8 s of applause stays with the song.
             split = talk if talk is not None else min(fade if fade is not None else 1e9, a_end + 8.0)
@@ -163,15 +174,17 @@ def plan(frames, duration, settings=None, seams=None):
             tracks.append(_track(gap_kind(frames, a_end, b_start), split, b_start))
         else:
             tracks[-1]["end"] = b_start
+            if talk is not None:
+                tracks[-1]["tail_talk"] = [talk, last_talk(frames, a_end, b_start) or talk + 1.5]
         tracks.append(_track("song", b_start, b_end))
-        if gap < settings["banter_min"]:
-            tracks[-1]["talk_start"] = first_talk(frames, a_end, b_start)
     tracks[-1]["end"] = duration
     tail = duration - songs[-1][1]
-    talk = first_talk(frames, songs[-1][1], duration) if tail >= settings["banter_min"] * 2 else None
-    if talk is not None:
+    talk = first_talk(frames, songs[-1][1], duration) if tail >= settings["banter_min"] else None
+    if talk is not None and duration - talk >= settings["talk_min"]:
         tracks[-1]["end"] = talk
         tracks.append(_track("banter", talk, duration, label="Outro"))
+    elif talk is not None:
+        tracks[-1]["tail_talk"] = [talk, last_talk(frames, songs[-1][1], duration) or duration]
     for t, edges in zip([t for t in tracks if t["type"] == "song"], songs):
         t["music_start"], t["music_end"] = edges
     for t in tracks:
