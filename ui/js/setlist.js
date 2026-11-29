@@ -1,0 +1,116 @@
+/* The setlist: every track and every cut, to check and fix before the sleeve. */
+function counts(tracks) {
+  const n = { song: 0, banter: 0, crowd: 0, other: 0 };
+  tracks.forEach((t) => n[t.type]++);
+  const words = [["song", "song", "songs"], ["banter", "banter", "banter"], ["crowd", "crowd", "crowd"], ["other", "other", "other"]]
+    .filter(([k]) => n[k]).map(([k, one, many]) => `${n[k]} ${n[k] === 1 ? one : many}`);
+  return words.join(", ");
+}
+
+async function edit(button, change, said) {
+  const out = await act(button, () => api("/api/edit", change), said);
+  if (out) { const y = window.scrollY; render(out); window.scrollTo(0, y); }
+}
+
+function cutRow(job, i) {
+  const t = job.tracks[i];
+  const move = (delta, words) => {
+    const b = el("button", { class: "ring small", type: "button", title: `Move this cut ${words}` },
+      delta < 0 ? `◀ ${Math.abs(delta)}s` : `${delta}s ▶`);
+    b.addEventListener("click", () => {
+      LA.focusCut = i;
+      edit(b, { do: "move", index: i, seconds: t.start + delta },
+        (out) => `Cut ${i} moved ${Math.abs(delta)} s ${delta < 0 ? "earlier" : "later"}, to ${clock(out.tracks[i].start, true)}`);
+    });
+    return b;
+  };
+  const hear = el("button", { class: "ring small", type: "button" }, icon("play", "fill"), "Listen to the cut");
+  hear.addEventListener("click", () => { LA.focusCut = i; Player.play(hear, t.start - 4, 8, `Playing 4 s either side of cut ${i}`); });
+  const join = el("button", { class: "ring small", type: "button", title: "Make these one track" }, icon("join"), "Join");
+  join.addEventListener("click", () => edit(join, { do: "join", index: i }, `Joined tracks ${i} and ${i + 1}`));
+  return el("div", { class: "cut" },
+    el("span", {}),
+    el("span", { class: "where" }, icon("cut"), el("span", { class: "mono" }, clock(t.start, true))),
+    el("div", { class: "nudges" }, move(-1, "1 second earlier"), move(-0.1, "a tenth earlier"),
+      move(0.1, "a tenth later"), move(1, "1 second later"), hear),
+    el("span", {}),
+    join);
+}
+
+function trackRow(job, i) {
+  const t = job.tracks[i];
+  const select = el("select", { "aria-label": `Track ${t.number} is a` },
+    Object.entries(TYPE_WORDS).map(([k, w]) => el("option", { value: k, selected: k === t.type }, w)));
+  select.addEventListener("change", () => edit(select,
+    { do: "type", id: t.id, type: select.value, label: select.value === "other" ? t.title : "" },
+    `Track ${t.number} is now ${TYPE_WORDS[select.value].toLowerCase()}`));
+  const title = el("input", { class: "title-in", value: t.title, "aria-label": `Track ${t.number} title` });
+  const save = () => {
+    if (title.value.trim() && title.value.trim() !== t.title) {
+      edit(null, { do: "title", id: t.id, title: title.value }, `Track ${t.number} named ${title.value.trim()}`);
+    }
+  };
+  title.addEventListener("change", save);
+  title.addEventListener("keydown", (e) => { if (e.key === "Enter") title.blur(); });
+  const from = { page: "Title from the video's page", typed: "Your title", default: "" }[t.title_from] || "";
+  const play = el("button", { class: "ring small icon-only", type: "button", "aria-label": `Play the start of track ${t.number}` },
+    icon("play", "fill"));
+  play.addEventListener("click", () => Player.play(play, t.start, Math.min(10, t.end - t.start), `Playing the start of track ${t.number}`));
+  const keep = el("input", { type: "checkbox", checked: t.keep !== false });
+  keep.addEventListener("change", () => edit(null, { do: "keep", id: t.id, keep: keep.checked },
+    keep.checked ? `Track ${t.number} will be pressed` : `Track ${t.number} left off the album`));
+  const row = el("div", { class: "track" + (t.keep === false ? " off" : "") },
+    el("span", { class: "num" }, String(t.number).padStart(2, "0")),
+    el("label", { class: "kind" }, icon(TYPE_ICONS[t.type]), select),
+    el("div", {}, title, from ? el("span", { class: "from" }, from) : null),
+    el("span", { class: "times mono" }, `${clock(t.start)}–${clock(t.end)}`),
+    play,
+    el("label", { class: "keep" }, keep, "Keep"));
+  if (t.check) row.append(el("p", { class: "look" }, icon("look"), el("span", {}, t.check)));
+  return row;
+}
+
+function setlistScreen(job) {
+  const flagged = job.tracks.filter((t) => t.check).length;
+  const next = el("button", { class: "ring go", type: "button" }, "Next: the sleeve");
+  next.addEventListener("click", () => { flash(next); Player.stop(); LA.view = "sleeve"; render(job); stamp("On to the sleeve"); });
+  const canvas = el("canvas", { class: "wave", "aria-label": "The whole show. Click to choose a spot." });
+  const at = el("span", { class: "mono soft" }, LA.playhead != null ? `Spot: ${clock(LA.playhead, true)}` : "Click the strip to choose a spot");
+  const hear = el("button", { class: "ring small", type: "button", disabled: LA.playhead == null }, icon("play", "fill"), "Listen here");
+  hear.addEventListener("click", () => Player.play(hear, LA.playhead, 10, `Playing from ${clock(LA.playhead)}`));
+  const add = el("button", { class: "ring small", type: "button", disabled: LA.playhead == null }, icon("plus"), "Add a cut here");
+  add.addEventListener("click", () => edit(add, { do: "add", seconds: LA.playhead }, `Added a cut at ${clock(LA.playhead, true)}`));
+  canvas.addEventListener("click", (e) => {
+    LA.playhead = waveTime(canvas, e, job);
+    drawWave(canvas, job, LA.playhead, LA.focusCut);
+    at.textContent = `Spot: ${clock(LA.playhead, true)}`;
+    hear.disabled = add.disabled = false;
+    stamp(`Spot set at ${clock(LA.playhead)}`);
+  });
+  const legend = el("div", { class: "legend" }, ["song", "banter", "crowd", "other"].map((k) =>
+    el("span", {}, el("i", { class: `swatch sw-${k}` }), TYPE_WORDS[k])));
+  const notes = [];
+  if (job.titles_from_page) notes.push(`${job.titles_from_page} titles came from the video's page.`);
+  if (job.listener === "simple") notes.push("Listened with the simple ear, so check the cuts closely.");
+  const list = el("div", { class: "tracks" });
+  job.tracks.forEach((_, i) => { if (i > 0) list.append(cutRow(job, i)); list.append(trackRow(job, i)); });
+  const page = el("section", {},
+    el("div", { class: "page-head" },
+      el("div", {}, el("p", { class: "caps" }, "Setlist · " + (job.about || "")),
+        el("h1", {}, job.album && job.album.album ? job.album.album : "Your show"),
+        el("p", {}, `${job.tracks.length} tracks: ${counts(job.tracks)}. ` +
+          (flagged ? `${flagged} marked to listen to.` : "Nothing marked to listen to.") + " " + notes.join(" "))),
+      next),
+    el("div", { class: "wave-wrap" }, canvas),
+    el("div", { class: "wave-tools" }, hear, add, at, legend),
+    list,
+    el("div", { class: "foot" }, el("p", { class: "soft" }, "Every cut lands on a zero crossing between samples, so nothing clicks."), next.cloneNode(true)));
+  page.querySelector(".foot .ring").addEventListener("click", () => next.click());
+  requestAnimationFrame(() => drawWave(canvas, job, LA.playhead, LA.focusCut));
+  return page;
+}
+
+window.addEventListener("resize", () => {
+  const canvas = document.querySelector(".wave");
+  if (canvas && LA.job) drawWave(canvas, LA.job, LA.playhead, LA.focusCut);
+});

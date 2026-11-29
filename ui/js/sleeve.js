@@ -1,0 +1,126 @@
+/* The sleeve: cover, album details and the formats to press, each with the best setting already picked. */
+function sleeveDraft(job) {
+  const d = LA.draft;
+  if (!d.album) d.album = { ...job.album };
+  if (!d.formats) {
+    const s = job.suggested;
+    d.formats = { flac: { on: s.flac.on, bits: s.flac.bits }, mp3: { on: s.mp3.on, mode: s.mp3.mode, custom: "" },
+      original: { on: false } };
+  }
+  if (d.cover === undefined) d.cover = job.cover;
+  return d;
+}
+
+function coverPart(job, d) {
+  const chosen = job.covers.find((c) => c.id === d.cover);
+  const big = el("div", { class: "cover-big" }, chosen
+    ? el("img", { src: media("/media/cover", { id: chosen.id }), alt: "Chosen cover" })
+    : el("p", { class: "caps" }, "No cover"));
+  const thumbs = el("div", { class: "covers" }, job.covers.map((c) => {
+    const b = el("button", { class: "cover" + (c.id === d.cover ? " on" : ""), type: "button", "aria-label": c.from },
+      el("img", { src: media("/media/cover", { id: c.id, size: "small" }), alt: "" }));
+    b.addEventListener("click", () => { d.cover = c.id; render(job); stamp(`Cover picked: ${c.from.toLowerCase()}`); });
+    return b;
+  }));
+  const none = el("button", { class: "ring small", type: "button" }, "No cover");
+  none.addEventListener("click", () => { d.cover = null; render(job); stamp("No cover on this album"); });
+  const own = el("button", { class: "ring small", type: "button" }, icon("plus"), "Use your own picture");
+  own.addEventListener("click", async () => {
+    const out = await act(own, () => api("/api/cover", {}));
+    if (out && out.picked) { d.cover = out.picked; render(out); stamp("Your picture is the cover"); }
+    else if (out) stamp("No picture picked.");
+  });
+  return el("div", {}, big, thumbs,
+    el("p", { class: "cover-from soft" }, chosen ? chosen.from : "The album will have no cover art."),
+    el("div", { class: "btn-row" }, own, none));
+}
+
+function textField(d, key, label, wide) {
+  const input = el("input", { class: "field", value: d.album[key] || "", "aria-label": label });
+  input.addEventListener("change", () => { d.album[key] = input.value.trim(); stamp(`${label} set`); });
+  return el("label", { class: wide ? "wide" : "" }, label, input);
+}
+
+function genreField(job, d) {
+  const known = job.genres.includes(d.album.genre);
+  const select = el("select", { "aria-label": "Genre" }, el("option", { value: "" }, "None"),
+    job.genres.map((g) => el("option", { value: g, selected: g === d.album.genre || (g === "Other" && !!d.album.genre && !known) }, g)));
+  const other = el("input", { class: "field", placeholder: "Type the genre", value: known ? "" : d.album.genre || "",
+    hidden: !(select.value === "Other") });
+  select.addEventListener("change", () => {
+    other.hidden = select.value !== "Other";
+    d.album.genre = select.value === "Other" ? other.value.trim() : select.value;
+    if (select.value === "Other") other.focus();
+    stamp(select.value ? `Genre: ${select.value}` : "No genre");
+  });
+  other.addEventListener("change", () => { d.album.genre = other.value.trim() || "Other"; stamp(`Genre: ${d.album.genre}`); });
+  return el("label", {}, "Genre", select, other);
+}
+
+function suggestedMark(on) {
+  return on ? el("span", { class: "suggested" }, icon("check"), "Suggested") : el("span", { class: "suggested slot" }, "Suggested");
+}
+
+function formatBox(name, f, on, why, picker, mark, available = true) {
+  const box = el("article", { class: "format" + (on && available ? "" : " off") });
+  const sw = el("input", { type: "checkbox", checked: on && available, disabled: !available });
+  sw.addEventListener("change", () => { f.on = sw.checked; box.classList.toggle("off", !sw.checked);
+    stamp(`${name} ${sw.checked ? "on" : "off"}`); });
+  box.append(el("h3", {}, name, el("label", { class: "switch" }, sw, sw.checked ? "On" : "Off")),
+    el("p", { class: "soft" }, why), picker, mark);
+  sw.addEventListener("change", () => { sw.parentNode.lastChild.textContent = sw.checked ? "On" : "Off"; });
+  return box;
+}
+
+function formatsPart(job, d) {
+  const s = job.suggested, f = d.formats;
+  const depth = el("select", { "aria-label": "FLAC bit depth" },
+    [16, 24].map((b) => el("option", { value: b, selected: b === Number(f.flac.bits) }, `${b}-bit`)));
+  const flacMark = suggestedMark(Number(f.flac.bits) === s.flac.bits);
+  depth.addEventListener("change", () => { f.flac.bits = Number(depth.value); render(job); stamp(`FLAC set to ${depth.value}-bit`); });
+  const flac = formatBox("FLAC", f.flac, f.flac.on, s.flac.why,
+    el("div", { class: "pick-row" }, depth, el("span", { class: "soft" }, `${s.flac.rate / 1000} kHz`)), flacMark);
+
+  const mode = el("select", { "aria-label": "MP3 setting" },
+    job.mp3_choices.map((c) => el("option", { value: c.id, selected: c.id === f.mp3.mode }, c.name)));
+  const custom = el("input", { class: "field", placeholder: "V3 or 224", value: f.mp3.custom || "",
+    hidden: f.mp3.mode !== "other", "aria-label": "Your own MP3 setting" });
+  const says = job.mp3_choices.find((c) => c.id === f.mp3.mode);
+  mode.addEventListener("change", () => { f.mp3.mode = mode.value; render(job);
+    stamp(`MP3 set to ${job.mp3_choices.find((c) => c.id === mode.value).name}`); });
+  custom.addEventListener("change", () => { f.mp3.custom = custom.value.trim(); stamp(`MP3 set to ${f.mp3.custom}`); });
+  const mp3 = formatBox("MP3", f.mp3, f.mp3.on, (f.mp3.mode === s.mp3.mode ? s.mp3.why : says.says),
+    el("div", { class: "pick-row" }, mode, f.mp3.mode === "other" ? custom : el("span", { class: "soft" }, `${s.mp3.rate / 1000} kHz`)),
+    suggestedMark(f.mp3.mode === s.mp3.mode));
+
+  const orig = s.original.available
+    ? formatBox(`Original (${s.original.ext})`, f.original, f.original.on, s.original.why,
+      el("div", { class: "pick-row" }, el("span", { class: "soft" }, "As it came"), el("span", {})),
+      el("span", { class: "suggested slot" }, "Suggested"))
+    : formatBox("Original", f.original, false, "The source is lossless, so the FLAC already is the original, sample for sample.",
+      el("div", { class: "pick-row" }, el("span", {}), el("span", {})), el("span", { class: "suggested slot" }, "Suggested"), false);
+  return el("div", { class: "formats" }, flac, mp3, orig);
+}
+
+function sleeveScreen(job) {
+  const d = sleeveDraft(job);
+  const back = el("button", { class: "ring", type: "button" }, icon("back"), "Back to the setlist");
+  back.addEventListener("click", () => { flash(back); LA.view = "setlist"; render(job); stamp("Back to the setlist"); });
+  const press = el("button", { class: "ring go", type: "button" }, "Press it");
+  press.addEventListener("click", async () => {
+    const out = await act(press, () => api("/api/make", { album: d.album, formats: d.formats, cover: d.cover }), "Pressing");
+    if (out) render(out);
+  });
+  const kept = job.tracks.filter((t) => t.keep !== false).length;
+  return el("section", {},
+    el("div", { class: "page-head" },
+      el("div", {}, el("p", { class: "caps" }, "The sleeve"), el("h1", {}, d.album.album || "Your album"),
+        el("p", {}, `${kept} tracks. Source: ${job.about}.`)),
+      el("div", { class: "btn-row" }, back, press)),
+    el("div", { class: "sleeve-grid" }, coverPart(job, d),
+      el("div", {},
+        el("div", { class: "sleeve-form" }, textField(d, "artist", "Artist"), textField(d, "album", "Album"),
+          textField(d, "date", "Date"), textField(d, "venue", "Venue"), genreField(job, d),
+          textField(d, "album_artist", "Album artist")),
+        formatsPart(job, d))));
+}

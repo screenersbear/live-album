@@ -1,0 +1,198 @@
+"""The app's engine room: a small web server only this Mac can reach.
+
+The Mac window (mac/LiveAlbum.swift) starts this, reads the first line it prints and shows the page.
+Every request carries the secret token from that line, so no other app or website can use it.
+"""
+import json
+import os
+import platform
+import secrets
+import subprocess
+import sys
+import tempfile
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
+
+from . import brain as brain_mod
+from . import extract, jobs, settings
+
+UI = os.environ.get("LIVEALBUM_UI") or os.path.join(os.path.dirname(__file__), "..", "..", "ui")
+TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml",
+         ".png": "image/png", ".ttf": "font/ttf", ".woff2": "font/woff2", ".jpg": "image/jpeg", ".wav": "audio/wav"}
+TOKEN = os.environ.get("LIVEALBUM_TOKEN") or secrets.token_urlsafe(24)
+STATE = {"job": None}
+LOCK = threading.Lock()
+BRAIN = None
+
+
+def brain():
+    global BRAIN
+    if BRAIN is None:
+        BRAIN = brain_mod.Brain(settings.support())
+    return BRAIN
+
+
+def job():
+    current = STATE["job"]
+    if not current:
+        raise ValueError("Start with a link or a file.")
+    return current
+
+
+def _choose(kind):
+    """The Mac's own Open panel, so he never types a path."""
+    if platform.system() != "Darwin":
+        return None
+    prompts = {
+        "video": 'POSIX path of (choose file with prompt "Pick a concert video or recording")',
+        "picture": 'POSIX path of (choose file with prompt "Pick a cover picture" of type {"public.image"})',
+        "folder": 'POSIX path of (choose folder with prompt "Pick where albums go")',
+    }
+    result = subprocess.run(["osascript", "-e", prompts[kind]], capture_output=True, text=True)
+    lines = [line.strip() for line in result.stdout.splitlines() if line.strip()]
+    return lines[0] if lines else None
+
+
+def _reveal():
+    """Show the finished album in Finder. Only the album this app just made."""
+    result = job().result
+    if not result or not os.path.isdir(result["folder"]):
+        return False
+    if platform.system() == "Darwin":
+        subprocess.run(["open", result["folder"]])
+    return True
+
+
+def _post(route, body):
+    if route == "/api/start":
+        source = str(body.get("source", "")).strip()
+        if not source:
+            raise ValueError("Paste a link or drop a file.")
+        with LOCK:
+            if STATE["job"] and STATE["job"].stage not in ("setlist", "done", "failed", "stopped"):
+                STATE["job"].stop()
+            STATE["job"] = jobs.Job(source, settings.support(), brain()).start()
+        return job().view()
+    if route == "/api/stop":
+        job().stop()
+        return {"ok": True}
+    if route == "/api/clear":
+        with LOCK:
+            if STATE["job"]:
+                STATE["job"].stop()
+            STATE["job"] = None
+        return {"stage": "idle"}
+    if route == "/api/edit":
+        job().edit(body)
+        return job().view()
+    if route == "/api/cover":
+        picked = body.get("path") or _choose("picture")
+        if not picked:
+            return {"picked": None}
+        made = job().add_cover(picked)
+        return {"picked": made["id"], **job().view()}
+    if route == "/api/make":
+        job().make(body.get("album", {}), body.get("formats", {}), body.get("cover"))
+        return job().view()
+    if route == "/api/choose":
+        return {"picked": _choose(body.get("kind", "video"))}
+    if route == "/api/open":
+        return {"ok": _reveal()}
+    if route == "/api/settings":
+        return settings.save(body)
+    if route == "/api/brain":
+        brain().set_switch(body.get("kind", ""), bool(body.get("on")))
+        return brain().view()
+    return None
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def _send(self, code, data, kind="application/json"):
+        body = data if isinstance(data, bytes) else json.dumps(data).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", kind)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _allowed(self, query):
+        given = self.headers.get("X-Token") or (query.get("t") or [""])[0]
+        return secrets.compare_digest(given, TOKEN)
+
+    def do_GET(self):
+        url = urlparse(self.path)
+        query = parse_qs(url.query)
+        if url.path.startswith("/api/") or url.path.startswith("/media/"):
+            if not self._allowed(query):
+                return self._send(403, {"error": "Not allowed"})
+            try:
+                return self._get(url.path, query)
+            except ValueError as err:
+                return self._send(400, {"error": str(err)})
+        name = "index.html" if url.path in ("/", "") else url.path.lstrip("/")
+        full = os.path.realpath(os.path.join(UI, name))
+        if not full.startswith(os.path.realpath(UI)) or not os.path.isfile(full):
+            return self._send(404, b"Not found", "text/plain")
+        with open(full, "rb") as handle:
+            self._send(200, handle.read(), TYPES.get(os.path.splitext(full)[1], "application/octet-stream"))
+
+    def _get(self, path, query):
+        if path == "/api/job":
+            return self._send(200, STATE["job"].view() if STATE["job"] else {"stage": "idle"})
+        if path == "/api/settings":
+            return self._send(200, {**settings.load(), "mac": platform.system() == "Darwin"})
+        if path == "/api/brain":
+            return self._send(200, brain().view())
+        if path == "/media/listen":
+            data = job().data
+            if not data:
+                raise ValueError("Not ready yet.")
+            start = max(0.0, float(query.get("from", ["0"])[0]))
+            seconds = min(30.0, max(0.5, float(query.get("for", ["6"])[0])))
+            with tempfile.TemporaryDirectory() as folder:
+                out = extract.preview(data["master"], start, seconds, os.path.join(folder, "listen.wav"))
+                with open(out, "rb") as handle:
+                    return self._send(200, handle.read(), "audio/wav")
+        if path == "/media/cover":
+            wanted = query.get("id", [""])[0]
+            size = "small" if query.get("size", [""])[0] == "small" else "file"
+            for c in job().covers:
+                if c["id"] == wanted:
+                    with open(c[size], "rb") as handle:
+                        return self._send(200, handle.read(), "image/jpeg")
+            return self._send(404, {"error": "No such cover"})
+        return self._send(404, {"error": "Not found"})
+
+    def do_POST(self):
+        url = urlparse(self.path)
+        if not self._allowed(parse_qs(url.query)):
+            return self._send(403, {"error": "Not allowed"})
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            body = json.loads(self.rfile.read(length) or b"{}")
+            result = _post(url.path, body)
+        except (ValueError, KeyError) as err:
+            return self._send(400, {"error": str(err) or "That didn't work."})
+        except Exception as err:
+            return self._send(500, {"error": str(err) or err.__class__.__name__})
+        if result is None:
+            return self._send(404, {"error": "Not found"})
+        self._send(200, result)
+
+
+def serve(port=0):
+    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    print(f"READY http://127.0.0.1:{server.server_address[1]}/?t={TOKEN}", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    serve(int(sys.argv[1]) if len(sys.argv) > 1 else 0)

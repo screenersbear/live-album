@@ -1,0 +1,75 @@
+/* Side panels: Settings, and For the brain (what Live Album tells shakusky's brain, each kind with its own switch). */
+async function openPanel(kind) {
+  const panel = document.getElementById("panel");
+  if (!panel.hidden && LA.panel === kind) { closePanel(); stamp("Closed"); return; }
+  LA.panel = kind;
+  document.getElementById("open-settings").classList.toggle("on", kind === "settings");
+  document.getElementById("open-brain").classList.toggle("on", kind === "brain");
+  document.getElementById("panel-title").textContent = kind === "brain" ? "For the brain" : "Settings";
+  const body = document.getElementById("panel-body");
+  body.replaceChildren(el("p", { class: "soft" }, "Loading"));
+  panel.hidden = false;
+  document.body.classList.add("with-panel");
+  try {
+    body.replaceChildren(kind === "brain" ? brainPanel(await api("/api/brain")) : settingsPanel(await api("/api/settings")));
+  } catch (err) { body.replaceChildren(el("p", { class: "problem" }, err.message)); }
+}
+
+function closePanel() {
+  document.getElementById("panel").hidden = true;
+  document.body.classList.remove("with-panel");
+  document.querySelectorAll(".top-links .text-link").forEach((b) => b.classList.remove("on"));
+  LA.panel = null;
+}
+
+function brainPanel(view) {
+  const kinds = el("ul", { class: "kinds" }, view.kinds.map((k) => {
+    const t = el("button", { class: "toggle" + (k.on ? " on" : ""), type: "button", "aria-pressed": String(k.on) },
+      k.on ? icon("check") : null, k.on ? "On" : "Off");
+    t.addEventListener("click", async () => {
+      const out = await act(t, () => api("/api/brain", { kind: k.id, on: !k.on }),
+        `${k.name}: ${k.on ? "off, nothing of this kind is sent" : "on"}`);
+      if (out) document.getElementById("panel-body").replaceChildren(brainPanel(out));
+    });
+    return el("li", {}, el("div", {}, el("b", {}, k.name), el("p", {}, k.says)), t);
+  }));
+  const recent = view.recent.length
+    ? el("ul", { class: "recent" }, view.recent.map((r) => el("li", {}, el("span", { class: "mono soft" },
+      r.at.slice(5, 16).replace("T", " ")), " ", `${r.kind}: ${r.action} ${r.item}`)))
+    : el("p", { class: "note" }, "Nothing sent yet.");
+  return el("div", {},
+    el("p", {}, "Live Album notes how you fix its work, so shakusky's brain learns your taste. Short words only: " +
+      "never sound, never links."),
+    el("p", { class: "note" }, view.installed ? `The brain is on this Mac. Notes go to ${view.where}.`
+      : "The brain isn't on this Mac, so nothing is written. The switches are kept for when it is."),
+    kinds, el("p", { class: "caps" }, "Last sent"), recent);
+}
+
+function settingsPanel(s) {
+  const save = async (button, change, said) => {
+    const out = await act(button, () => api("/api/settings", change), said);
+    if (out) document.getElementById("panel-body").replaceChildren(settingsPanel({ ...out, mac: s.mac }));
+  };
+  const where = el("button", { class: "ring small", type: "button", disabled: !s.mac }, "Change");
+  where.addEventListener("click", async () => {
+    const out = await act(where, () => api("/api/choose", { kind: "folder" }));
+    if (out && out.picked) save(null, { output: out.picked }, "Albums will go there");
+    else if (out) stamp("Kept the same folder.");
+  });
+  const number = (key, label, help) => {
+    const input = el("input", { class: "field mono", type: "number", min: 5, max: 600, value: s[key] });
+    input.addEventListener("change", () => save(null, { [key]: input.value }, `${label}: ${input.value} s`));
+    return el("label", { class: "set-row" }, el("b", {}, label), el("span", { class: "note" }, help), input);
+  };
+  const keep = el("button", { class: "toggle" + (s.keep_banter ? " on" : ""), type: "button" },
+    s.keep_banter ? icon("check") : null, s.keep_banter ? "On" : "Off");
+  keep.addEventListener("click", () => save(keep, { keep_banter: !s.keep_banter },
+    s.keep_banter ? "Banter and crowd tracks will be left off" : "Banter and crowd tracks will be pressed"));
+  return el("div", {},
+    el("div", { class: "set-row" }, el("b", {}, "Albums go to"),
+      el("div", { class: "two" }, el("span", { class: "mono" }, s.output), where)),
+    number("banter_min", "Talk gets its own track after", "Seconds of talk or crowd between songs before it becomes a track."),
+    number("min_song", "Shortest song", "Seconds of music before it counts as a song."),
+    el("div", { class: "set-row" }, el("b", {}, "Press banter and crowd tracks"),
+      el("div", { class: "two" }, el("span", { class: "note" }, "You can still untick any track on the setlist."), keep)));
+}

@@ -1,0 +1,53 @@
+/* Which screen to show, and keeping it current while the engine works. */
+const WORKING = ["fetch", "copy", "listen", "cuts", "covers", "cool"];
+const PRESSING = ["press", "tags", "check"];
+let pollTimer = null;
+
+function screenFor(job) {
+  if (!job || job.stage === "idle") return "drop";
+  if (WORKING.includes(job.stage)) return "working";
+  if (PRESSING.includes(job.stage)) return "pressing";
+  if (job.stage === "setlist") return LA.view === "sleeve" ? "sleeve" : "setlist";
+  if (job.stage === "done") return "done";
+  return "failed";
+}
+
+function render(job) {
+  LA.job = job && job.stage !== "idle" ? job : null;
+  const screen = screenFor(job);
+  if (screen !== LA.screen) window.scrollTo(0, 0);
+  LA.screen = screen;
+  const main = document.getElementById("screen");
+  const build = { drop: dropScreen, working: workingScreen, pressing: pressingScreen, setlist: setlistScreen,
+    sleeve: sleeveScreen, done: doneScreen, failed: failedScreen }[screen];
+  main.replaceChildren(build(job));
+  clearTimeout(pollTimer);
+  if (screen === "working" || screen === "pressing") pollTimer = setTimeout(refresh, 700);
+}
+
+async function refresh() {
+  try { render(await api("/api/job")); }
+  catch (err) { stamp(err.message, true); pollTimer = setTimeout(refresh, 2000); }
+}
+
+document.getElementById("home").addEventListener("click", async (e) => {
+  const busy = LA.job && LA.job.stage !== "done";
+  if (busy && !confirmStartOver()) return;
+  const out = await act(e.currentTarget, () => api("/api/clear", {}), "Ready for a new show");
+  if (out) { LA.draft = {}; LA.view = null; LA.playhead = null; Player.stop(); render(out); }
+});
+
+/* Starting over drops the setlist, so it asks first, in the page itself (no pop-up box). */
+function confirmStartOver() {
+  if (LA.sure && Date.now() - LA.sure < 4000) { LA.sure = 0; return true; }
+  LA.sure = Date.now();
+  stamp("Press Live Album again to drop this show and start over.");
+  return false;
+}
+
+document.getElementById("open-settings").addEventListener("click", (e) => { flash(e.currentTarget); openPanel("settings"); });
+document.getElementById("open-brain").addEventListener("click", (e) => { flash(e.currentTarget); openPanel("brain"); });
+document.getElementById("panel-close").addEventListener("click", (e) => { flash(e.currentTarget); closePanel(); stamp("Closed"); });
+window.liveAlbumMenu = (kind) => openPanel(kind);   // the Mac menu bar's items call this
+
+refresh();

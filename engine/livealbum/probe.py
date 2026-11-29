@@ -1,0 +1,80 @@
+"""What is inside a source file: its audio codec, sample rate, bit depth and bitrate.
+
+Everything downstream reads this so nothing is ever made at a lower quality than what came in.
+"""
+import json
+import subprocess
+
+LOSSLESS = {"flac", "alac", "wavpack", "ape", "tta", "truehd", "mlp"}
+FLOAT_FORMATS = {"flt", "fltp", "dbl", "dblp"}
+# Plain names for the codecs he will see most.
+NAMES = {"opus": "Opus", "aac": "AAC", "mp3": "MP3", "vorbis": "Vorbis", "flac": "FLAC", "alac": "ALAC",
+         "ac3": "Dolby Digital", "eac3": "Dolby Digital Plus", "truehd": "Dolby TrueHD", "dts": "DTS"}
+
+
+def run_json(args):
+    out = subprocess.run(args, capture_output=True, text=True, check=True).stdout
+    return json.loads(out or "{}")
+
+
+def probe(path):
+    """Return a dict describing the best audio stream in `path` (and whether the file has video)."""
+    data = run_json(["ffprobe", "-v", "error", "-print_format", "json", "-show_format", "-show_streams", str(path)])
+    streams = data.get("streams", [])
+    audio = [s for s in streams if s.get("codec_type") == "audio"]
+    if not audio:
+        raise ValueError("There is no sound in this file.")
+    # The best audio stream: most channels, then highest rate, then highest bitrate.
+    best = max(audio, key=lambda s: (int(s.get("channels", 0)), int(s.get("sample_rate", 0)), int(s.get("bit_rate", 0) or 0)))
+    codec = best.get("codec_name", "unknown")
+    fmt = data.get("format", {})
+    duration = float(best.get("duration") or fmt.get("duration") or 0)
+    has_video = any(s.get("codec_type") == "video" and s.get("disposition", {}).get("attached_pic", 0) == 0
+                    for s in streams)
+    return {
+        "codec": codec,
+        "codec_name": NAMES.get(codec, codec.upper()),
+        "stream": int(best.get("index", 0)),
+        "sample_rate": int(best.get("sample_rate", 0)),
+        "channels": int(best.get("channels", 2)),
+        "bits": _bits(best),
+        "bitrate": _bitrate(best, fmt, len(audio), has_video),
+        "lossless": codec in LOSSLESS or codec.startswith("pcm_"),
+        "duration": duration,
+        "has_video": has_video,
+    }
+
+
+def _bits(stream):
+    raw = stream.get("bits_per_raw_sample") or stream.get("bits_per_sample")
+    if raw and int(raw) > 0:
+        return int(raw)
+    fmt = stream.get("sample_fmt", "")
+    if fmt.startswith("s16"):
+        return 16
+    if fmt.startswith("s32"):
+        return 24 if stream.get("codec_name") in LOSSLESS else 32
+    if fmt in FLOAT_FORMATS:
+        return 0  # a lossy codec: no fixed bit depth
+    return 16
+
+
+def _bitrate(stream, fmt, audio_count, has_video):
+    """Audio bitrate in kb/s. Falls back to the whole file's bitrate when it is audio only."""
+    rate = int(stream.get("bit_rate") or 0)
+    if not rate:
+        rate = int((stream.get("tags") or {}).get("BPS", 0) or 0)
+    if not rate and audio_count == 1 and not has_video:
+        rate = int(fmt.get("bit_rate") or 0)
+    return round(rate / 1000) if rate else 0
+
+
+def describe(info):
+    """One plain line about the source, like "Opus, 48 kHz, about 160 kb/s"."""
+    parts = [info["codec_name"], f"{info['sample_rate'] / 1000:g} kHz"]
+    if info["lossless"] and info["bits"]:
+        parts.append(f"{info['bits']}-bit")
+    if info["bitrate"] and not info["lossless"]:
+        parts.append(f"about {info['bitrate']} kb/s")
+    parts.append("stereo" if info["channels"] == 2 else ("mono" if info["channels"] == 1 else f"{info['channels']} channels"))
+    return ", ".join(parts)

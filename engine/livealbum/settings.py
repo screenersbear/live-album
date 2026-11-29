@@ -1,0 +1,39 @@
+"""His saved choices, in ~/Library/Application Support/Live Album/settings.json."""
+import json
+import os
+from pathlib import Path
+
+DEFAULTS = {
+    "output": "~/Music/Live Album",
+    "min_song": 20,          # seconds of music before it counts as a song
+    "banter_min": 20,        # a gap this long or longer gets its own track
+    "keep_banter": True,     # press banter and crowd tracks too
+}
+
+
+def support():
+    folder = Path(os.environ.get("LIVEALBUM_HOME") or Path.home() / "Library/Application Support/Live Album")
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def load():
+    try:
+        saved = json.loads((support() / "settings.json").read_text())
+    except (OSError, ValueError):
+        saved = {}
+    return {**DEFAULTS, **{k: v for k, v in saved.items() if k in DEFAULTS}}
+
+
+def save(changes):
+    current = load()
+    for key, value in changes.items():
+        if key not in DEFAULTS:
+            continue
+        if isinstance(DEFAULTS[key], bool):
+            value = bool(value)
+        elif isinstance(DEFAULTS[key], int):
+            value = max(5, min(600, int(float(value))))
+        current[key] = value
+    (support() / "settings.json").write_text(json.dumps(current, indent=1))
+    return current

@@ -1,0 +1,94 @@
+"""Place every cut exactly: after the last note of one song, before the first note of the next,
+at the quietest moment in between, on a zero crossing so there is never a click.
+"""
+import numpy as np
+
+from . import onset as onsets
+from .extract import read_wav
+from .listen import load_model, wav_samples
+from .onset import ENV, envelope
+
+
+def quietest(samples, lo, hi, prefer_late=0.0):
+    """The quietest 50 ms between two times. prefer_late > 0 leans toward the later end."""
+    env, e0 = envelope(samples, lo, hi)
+    if len(env) < 5:
+        return (lo + hi) / 2
+    smooth = np.convolve(env, np.ones(5) / 5, mode="same")
+    lean = np.linspace(prefer_late, 0, len(smooth))
+    return e0 + (int(np.argmin(smooth + lean)) + 2.5) * ENV
+
+
+def tail_end(samples, t, limit):
+    """Where a song's last ringing note has died away: the level falls to the room's floor, or a new
+    sound (applause, a voice) lifts it again. The sound model stops hearing music before the ring ends."""
+    env, e0 = envelope(samples, t, min(limit, t + 8.0))
+    if len(env) < 10:
+        return t
+    smooth = np.convolve(env, np.ones(5) / 5, mode="same")
+    floor = np.percentile(smooth, 15)
+    low = smooth[0]
+    for i, value in enumerate(smooth):
+        if value <= floor + 1.5 or value > low + 6:
+            return e0 + i * ENV + 0.1      # a little past it, to be safe
+        low = min(low, value)
+    return e0 + len(smooth) * ENV
+
+
+def zero_crossing(master, rate, channels, t):
+    """Nudge a time onto the nearest zero crossing (within 3 ms) so the cut never clicks. Returns a sample index."""
+    span = 0.003
+    raw = read_wav(master, max(0.0, t - span), 2 * span)
+    if channels > 1:
+        raw = raw[:len(raw) // channels * channels].reshape(-1, channels).mean(axis=1)
+    base = int(round(max(0.0, t - span) * rate))
+    signs = np.signbit(raw)
+    flips = np.where(signs[1:] != signs[:-1])[0]
+    if not len(flips):
+        return int(round(t * rate))
+    centre = len(raw) // 2
+    return base + int(flips[np.argmin(np.abs(flips - centre))]) + 1
+
+
+def place(tracks, listen_path, master, rate, channels):
+    """Fix every boundary between tracks in place. Adds `cut_sample` to each track's start."""
+    samples = wav_samples(listen_path)
+    model = load_model()
+    for prev, nxt in zip(tracks, tracks[1:]):
+        lo = prev.get("music_end", prev["start"] + 0.5) if prev["type"] == "song" else prev["start"] + 0.5
+        lo = max(lo, prev["start"] + 0.5)
+        if prev["type"] == "song" and "music_end" in prev:
+            lo = max(lo, tail_end(samples, prev["music_end"], nxt["end"]))
+        if nxt.get("segue"):
+            t = nxt["music_start"]
+            cut = quietest(samples, t - 2.0, t + 1.0)
+            sample = zero_crossing(master, rate, channels, cut)
+            prev["end"] = nxt["start"] = sample / rate
+            nxt["start_sample"] = sample
+            continue
+        if nxt["type"] == "song":
+            hi, sure = onsets.find(samples, model, lo, nxt.get("music_start", nxt["start"]))
+            nxt["onset"] = round(hi, 3)
+            if not sure:
+                nxt["check"] = nxt["check"] or "Hard to hear where this song starts. Listen to the cut."
+        else:
+            hi = nxt["end"] - 0.5
+        if hi - lo < 0.25:
+            cut = (lo + hi) / 2 if hi > lo else hi
+            nxt["check"] = nxt["check"] or "This song may run straight on from the last one. Listen to the cut."
+        elif prev["type"] == "song" and nxt["type"] == "song":
+            talk = nxt.get("talk_start")
+            if talk is not None and lo < talk < hi:
+                # A short word before the song: it opens the next track, the applause closes the last.
+                cut = quietest(samples, max(lo, talk - 1.0), min(hi, talk + 0.2))
+            else:
+                # The applause stays with the song before: cut late in the gap, at its quietest.
+                cut = quietest(samples, lo + max(0.3, 0.4 * (hi - lo)), hi, prefer_late=1.5)
+        else:
+            target = nxt["start"]
+            cut = quietest(samples, max(lo, target - 1.0), min(hi, target + 0.3)) if hi > lo else target
+        sample = zero_crossing(master, rate, channels, cut)
+        prev["end"] = nxt["start"] = sample / rate
+        nxt["start_sample"] = sample
+    tracks[0]["start"], tracks[0]["start_sample"] = 0.0, 0
+    return tracks
