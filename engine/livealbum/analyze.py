@@ -3,6 +3,7 @@ from pathlib import Path
 
 from . import cutpoint, extract, joins, listen, probe, seams, segment, setlist, waveform
 from .extract import wav_info
+from .problems import NoSound
 
 
 def analyze(source, meta, work, settings=None, progress=None, should_stop=None, pause=None, joined=None):
@@ -17,6 +18,9 @@ def analyze(source, meta, work, settings=None, progress=None, should_stop=None, 
         report("copy", 0.0)
         master = extract.make_master(source, info, work, lambda f: report("copy", f))
     rate, channels, frames_total = wav_info(master)
+    if frames_total < rate:            # less than a second of sound: nothing to cut
+        raise NoSound("There's no sound to work with in this show. If it came from a link, try again, "
+                      "or run Setup again to update the downloader.")
     duration = frames_total / rate
     listen_path = extract.make_listen(master, work)
     top = extract.peak(master) if not info["lossless"] else 1.0

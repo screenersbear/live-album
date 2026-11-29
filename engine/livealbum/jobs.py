@@ -6,11 +6,14 @@ press → tags → check → done.
 """
 import json
 import shutil
+import sys
 import threading
 import time
 import traceback
 from pathlib import Path
 
+from .problems import Plain, words_for
+from . import setlist_import
 from . import album, analyze, cover, edits, export, fetch, joins, probe, quality, settings, setlist, tags, thermal, verify
 
 STAGE_WORDS = {
@@ -39,7 +42,16 @@ MOST_PARTS = 20
 class Job:
     def __init__(self, sources, home, brain=None, queue=None, queue_info=None):
         sources = [sources] if isinstance(sources, str) else list(sources or [])
-        self.sources = [str(s).strip() for s in sources if str(s).strip()][:MOST_PARTS]
+        sources = [str(s).strip() for s in sources if str(s).strip()]
+        self.sources, seen, repeats = [], {}, []
+        for s in sources:                 # the same video twice is one part
+            key = fetch.part_key(s)
+            if key in seen:
+                repeats.append((len(self.sources) + len(repeats) + 1, seen[key]))
+                continue
+            seen[key] = len(self.sources) + 1
+            self.sources.append(s)
+        self.sources = self.sources[:MOST_PARTS]
         if not self.sources:
             raise ValueError("Paste a link or drop a file.")
         self.source = self.sources[0]
@@ -50,6 +62,8 @@ class Job:
         self.work = Path(home) / "work" / self.id
         self.brain = brain
         self.stage, self.fraction, self.message = "fetch", None, ""
+        self.setlist_note = ""
+        self.note = " ".join(f"Part {n} was the same video as part {m}, so it was left out." for n, m in repeats)
         self.data, self.meta, self.album, self.covers = None, {}, {}, []
         self.suggested, self.result = None, None
         self.cover_pick, self.started = None, time.time()
@@ -109,6 +123,11 @@ class Job:
                 joined = joins.combine([(p, i) for (p, _), i in zip(parts, infos)], self.work,
                                        lambda f: self._report("join", f))
                 self.joins = joined[2]
+                left = joined[1].get("left_out") or []
+                if left:
+                    self.note = " ".join(filter(None, [self.note, _left_out_words(left)]))
+                    kept = [k for k in range(len(parts)) if k + 1 not in left]
+                    parts, infos = [parts[k] for k in kept], [infos[k] for k in kept]
                 self.meta = _joined_meta([m for _, m in parts], self.joins, self.playlist if self.choice == "one" else None)
                 path = parts[0][0]
             self.album = album.guess(self.meta)
@@ -124,6 +143,7 @@ class Job:
             self.cover_pick = self.covers[0]["id"] if self.covers else None
             self._report("setlist", 1.0)
         except (fetch.Cancelled, InterruptedError):
+            self._let_go(self.work)
             self._report("stopped")
         except Exception as error:  # shown to him in plain words, full detail kept in the log
             self._fail(error)
@@ -131,6 +151,10 @@ class Job:
     def _read_playlist(self):
         """A playlist link waits for his answer: one album from all of it (the default), or one per video."""
         url = self.source if "://" in self.source else "https://" + self.source
+        if fetch.is_mix(url):          # an endless YouTube Mix: only the video itself is pulled
+            self.source = self.sources[0] = fetch.video_only(url)
+            self.note = "That link is a YouTube Mix, so only the video itself is pulled."
+            return
         self._report("read", None)
         try:
             found = fetch.playlist(url)
@@ -171,15 +195,18 @@ class Job:
             else:
                 path = Path(source).expanduser()
                 if not path.is_file():
-                    raise RuntimeError(f"{path.name or 'That file'} can't be found." if n > 1 else
+                    raise Plain(f"{path.name or 'That file'} can't be found." if n > 1 else
                                        "That file can't be found.")
                 parts.append((path, fetch.file_meta(path)))
         return parts
 
     def _fail(self, error):
-        self.message = str(error) or error.__class__.__name__
+        """He sees one plain sentence. The full detail goes to problem.txt and the engine log."""
+        detail = traceback.format_exc()
+        self.message = words_for(error, self.stage)
+        print(f"job {self.id} failed while {self.stage}:\n{detail}", file=sys.stderr)
         (self.work / "problem.txt").parent.mkdir(parents=True, exist_ok=True)
-        (self.work / "problem.txt").write_text(traceback.format_exc())
+        (self.work / "problem.txt").write_text(detail)
         self._report("failed")
 
     # Edits on the setlist screen ------------------------------------------
@@ -202,6 +229,21 @@ class Job:
                 edits.set_keep(self.data, change["id"], change.get("keep", True))
             else:
                 raise ValueError("Unknown change.")
+
+    def problem(self):
+        """The full detail of a failure, for the Details button (and to send on when asking for help)."""
+        path = self.work / "problem.txt"
+        return path.read_text()[-20000:] if self.stage == "failed" and path.exists() else ""
+
+    def import_setlist(self, text):
+        """His setlist, pasted as text or a setlist.fm link: titles onto the songs, nothing re-cut."""
+        if self.stage != "setlist":
+            raise ValueError("The setlist isn't ready yet.")
+        imported = setlist_import.read(text)
+        with self.lock:
+            self.setlist_note = setlist_import.apply(self.data, self.album, imported)
+        if self.brain:
+            self.brain.record("setlist", "import", "setlist.fm" if setlist_import.is_setlistfm(text) else "text")
 
     def add_cover(self, picture):
         made = cover.own(self.work, picture)
@@ -229,7 +271,7 @@ class Job:
             for t in self.data["tracks"]:
                 if not keep_extras and t["type"] in ("banter", "crowd"):
                     t["keep"] = False
-            folder = _free_folder(export.album_folder(settings.load()["output"], self.album))
+            folder = self._pressing_into = _free_folder(export.album_folder(settings.load()["output"], self.album))
             files, pressed = export.press(self.data, self.album, chosen, folder,
                                           lambda f: self._report("press", f), self.stopped)
             self._report("tags", None)
@@ -247,9 +289,17 @@ class Job:
             self._tell_brain(chosen, pressed)
             self._report("done", 1.0)
         except InterruptedError:
+            self._let_go(getattr(self, "_pressing_into", None))   # the half-made album folder this run made
+            self._let_go(self.work)
             self._report("stopped")
         except Exception as error:
             self._fail(error)
+
+    @staticmethod
+    def _let_go(folder):
+        """Stopped means nothing is kept: remove a folder this run made itself."""
+        if folder and Path(folder).exists():
+            shutil.rmtree(folder, ignore_errors=True)
 
     def _tell_brain(self, chosen, pressed):
         if not self.brain:
@@ -273,7 +323,7 @@ class Job:
         if self.stage == "fetch" and self.part_at and self.part_at[1] > 1:
             words = f"Pulling the sound from part {self.part_at[0]} of {self.part_at[1]}"
         out = {"id": self.id, "source": self.source, "sources": self.sources, "stage": self.stage,
-               "fraction": self.fraction, "words": words, "message": self.message, "album": self.album,
+               "fraction": self.fraction, "words": words, "message": self.message, "note": self.note, "setlist_note": self.setlist_note, "album": self.album,
                "playlist": _public_playlist(self.playlist), "choice": self.choice,
                "queue": self.queue, "queue_info": self.queue_info, "joins": self.joins,
                "page_title": self.meta.get("title", ""), "result": self.result,
@@ -312,6 +362,13 @@ def _joined_meta(metas, joins_at, found=None):
         out["uploader"] = found.get("uploader") or first.get("uploader", "")
     out["date"] = next((m["date"] for m in metas if m.get("date")), "")
     return out
+
+
+def _left_out_words(numbers):
+    names = [f"part {n}" for n in numbers]
+    said = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+    verb = "was" if len(names) == 1 else "were"
+    return f"{said[0].upper() + said[1:]} {verb} already in the part before, so {'it was' if len(names) == 1 else 'they were'} left out."
 
 
 def _video_pieces(parts, infos, joins_at, total):

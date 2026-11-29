@@ -102,6 +102,32 @@ function formatsPart(job, d) {
   return el("div", { class: "formats" }, flac, mp3, orig);
 }
 
+/* His setlist, pasted as text or a setlist.fm link: titles go onto the songs in order, nothing is re-cut. */
+function setlistPart(job, d) {
+  const open = LA.importOpen || !!job.setlist_note;
+  const toggle = el("button", { class: "ring small", type: "button", id: "import-setlist", "aria-expanded": String(open) },
+    icon("plus"), "Import a setlist");
+  toggle.addEventListener("click", () => { flash(toggle); LA.importOpen = !open; render(job);
+    stamp(LA.importOpen ? "Paste the setlist" : "Closed"); });
+  const box = el("div", { class: "import", hidden: !open });
+  const text = el("textarea", { class: "field", id: "setlist-text", rows: 6, spellcheck: "false",
+    "aria-label": "Setlist", placeholder: "One song per line, or a setlist.fm link" }, LA.importText || "");
+  text.addEventListener("input", () => { LA.importText = text.value; });
+  const apply = el("button", { class: "ring go small", type: "button", id: "apply-setlist" }, "Apply");
+  apply.addEventListener("click", async () => {
+    if (!text.value.trim()) { flash(apply); stamp("Paste the setlist or a setlist.fm link first.", true); return; }
+    const out = await act(apply, () => api("/api/setlist", { text: text.value }), (o) => o.setlist_note);
+    if (!out) return;
+    for (const k of ["artist", "album_artist", "album", "venue", "date"]) if (out.album[k]) d.album[k] = out.album[k];
+    LA.importText = ""; render(out);
+  });
+  box.append(text, el("div", { class: "btn-row" }, apply,
+    el("span", { class: "soft" }, "Titles go onto the songs in order. Talk and crowd keep their names. No cut moves.")));
+  return el("div", { class: "setlist-import" },
+    el("div", { class: "btn-row" }, toggle, job.setlist_note ? el("p", { class: "soft", id: "setlist-said" }, job.setlist_note) : null),
+    box);
+}
+
 function sleeveScreen(job) {
   const d = sleeveDraft(job);
   const back = el("button", { class: "ring", type: "button" }, icon("back"), "Back to the setlist");
@@ -122,5 +148,6 @@ function sleeveScreen(job) {
         el("div", { class: "sleeve-form" }, textField(d, "artist", "Artist"), textField(d, "album", "Album"),
           textField(d, "date", "Date"), textField(d, "venue", "Venue"), genreField(job, d),
           textField(d, "album_artist", "Album artist")),
+        setlistPart(job, d),
         formatsPart(job, d))));
 }

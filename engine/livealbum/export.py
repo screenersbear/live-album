@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 from . import quality
+from . import extract
 from .extract import ffmpeg
 
 
@@ -60,7 +61,7 @@ def mp3(master, t, out, choice, source_rate, gain_db=0.0):
     rate = quality.mp3_rate(source_rate)
     chain = trim(t, gain_db)
     if rate != source_rate:
-        chain += f",aresample={rate}:resampler=soxr:precision=28"
+        chain += "," + extract.resample(rate)
     ffmpeg(["-i", str(master), "-af", chain, "-map_metadata", "-1", "-c:a", "libmp3lame",
             *quality.mp3_args(choice), "-write_xing", "1", "-id3v2_version", "0", str(out)])
 
@@ -71,8 +72,9 @@ def original(source, stream, t, out, rate):
     if t["end_sample"] is not None:
         args += ["-to", f"{t['end_sample'] / rate:.6f}"]
     extra = ["-movflags", "+faststart"] if str(out).endswith(".m4a") else []
-    ffmpeg([*args, "-i", str(source), "-map", f"0:{stream}", "-map_metadata", "-1", "-vn", "-c:a", "copy", *extra,
-            str(out)])
+    # Times start at zero: a copied Opus cut otherwise begins at a negative time, which players refuse.
+    ffmpeg([*args, "-i", str(source), "-map", f"0:{stream}", "-map_metadata", "-1", "-vn", "-c:a", "copy",
+            "-avoid_negative_ts", "make_zero", *extra, str(out)])
 
 
 def press(job, meta, formats, folder, progress=None, should_stop=None):

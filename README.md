@@ -12,12 +12,16 @@ A Mac app that turns a concert video into an album. Drop in a video file or past
 
 **A show in parts.** When one concert is spread across a few videos or files, add each as a part (or drop
 them together) and they're joined in order into one album. If a part repeats the end of the one before, the
-repeat is found by its sound and left out. A song that runs across a join is never cut there; it's marked so
+repeat is found by its sound and left out, and a part that's only a repeat is left out whole. The same video
+can't be added twice. A song that runs across a join is never cut there; it's marked so
 you can listen at the join.
+
+**Import a setlist.** On the sleeve, paste the setlist (one song per line, or a setlist.fm link) and the
+song titles fill in order, with artist, venue and date from setlist.fm. Then fix anything by hand. No cut moves.
 
 **A playlist.** Paste a YouTube playlist link and it asks once: one album from the whole playlist (suggested),
 or one album per video, one after another. You can untick videos you don't want. Private and deleted videos
-are counted and left out.
+are counted and left out. A YouTube Mix (an endless radio, `list=RD...`) isn't a playlist: only its video is pulled.
 
 Everything runs on this Mac with free tools: ffmpeg, yt-dlp, LAME, FLAC, mutagen and Google's free YAMNet
 sound model. No Apple Music, no accounts, nothing uploaded.

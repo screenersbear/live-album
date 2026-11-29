@@ -19,12 +19,30 @@ async function startWith(source, button) {
 LA.parts = LA.parts || [];
 const partName = (p) => /^(https?:\/\/|www\.)/i.test(p) ? p.replace(/^https?:\/\/(www\.)?/i, "") : p.split("/").pop();
 
+/* The same video twice is one part: a YouTube video by its id (any link form, Mix or playlist links too),
+   anything else by its link or path. */
+function partKey(p) {
+  p = (p || "").trim();
+  const yt = p.match(/(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|live\/|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,})/i);
+  if (yt) return "yt:" + yt[1];
+  return p.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/+$/, "").toLowerCase();
+}
+const partNumberOf = (p, list) => { const k = partKey(p); const i = list.findIndex((x) => partKey(x) === k); return i < 0 ? 0 : i + 1; };
+
 function addParts(list, said) {
-  const fresh = list.map((x) => (x || "").trim()).filter(Boolean);
-  if (!fresh.length) return false;
+  const fresh = [], already = [];
+  for (const x of list.map((x) => (x || "").trim()).filter(Boolean)) {
+    const n = partNumberOf(x, [...LA.parts, ...fresh]);
+    if (n) already.push(n); else fresh.push(x);
+  }
+  if (!fresh.length) {
+    if (already.length) stamp(`That's already part ${already[0]}.`, true);
+    return false;
+  }
   LA.parts.push(...fresh);
   render(LA.job);
-  stamp(said || (fresh.length > 1 ? `${fresh.length} parts added` : `Part ${LA.parts.length} added`));
+  const skipped = already.length ? ` ${already.length === 1 ? "One was" : already.length + " were"} already in the list.` : "";
+  stamp((said || (fresh.length > 1 ? `${fresh.length} parts added` : `Part ${LA.parts.length} added`)) + skipped);
   return true;
 }
 
@@ -50,45 +68,51 @@ function dropScreen() {
   const many = LA.parts.length > 0;
   const input = el("input", { class: "field", id: "link", type: "url", autocomplete: "off", spellcheck: "false",
     placeholder: many ? "The next part's link" : "A link to a concert video, stream or playlist", "aria-label": "Link" });
-  const go = () => many ? startWith([...LA.parts, input.value], pull) : startWith(input.value, pull);
-  const pull = el("button", { class: "ring go", type: "button" }, many ? `Join ${LA.parts.length + (input.value ? 1 : 0)} parts` : "Pull it");
-  input.addEventListener("input", () => {
-    if (many) pull.textContent = `Join ${LA.parts.length + (input.value.trim() ? 1 : 0)} parts`;
-  });
+  const count = () => LA.parts.length + (input.value.trim() && !partNumberOf(input.value, LA.parts) ? 1 : 0);
+  const pullWords = () => count() > 1 ? `Pull ${count()} parts` : "Pull it";
+  const pull = el("button", { class: "ring go", type: "button", id: "pull" }, pullWords());
+  input.addEventListener("input", () => { pull.textContent = pullWords(); });
   pull.addEventListener("click", () => {
-    if (many && LA.parts.length + (input.value.trim() ? 1 : 0) < 2) {
-      stamp("Add at least two parts to join, or remove this one to pull a single show.", true); return;
-    }
-    go();
+    if (!count()) { stamp("Paste a link or pick a file first.", true); return; }
+    const n = input.value.trim() && LA.parts.length ? partNumberOf(input.value, LA.parts) : 0;
+    if (n) { flash(pull); stamp(`That's already part ${n}. Clear the box or paste another part.`, true); return; }
+    startWith([...LA.parts, input.value], pull);
   });
   input.addEventListener("keydown", (e) => { if (e.key === "Enter") pull.click(); });
+  // Before pulling: a show split across videos is added one part at a time, right beside Pull it.
+  const add = el("button", { class: "ring", type: "button", id: "add-part" }, icon("plus"), "Another part");
+  add.addEventListener("click", () => {
+    flash(add);
+    if (!input.value.trim()) {
+      stamp(many ? "Paste the next part's link, or pick or drop files." : "Paste the first part's link, then add the next.", true);
+      return;
+    }
+    if (addParts([input.value], `Part ${LA.parts.length + 1} added. Paste the next one.`)) return;
+    input.select();
+  });
   const pick = el("button", { class: "ring", type: "button" }, icon("folder"), many ? "Pick files" : "Pick a file");
   pick.addEventListener("click", async () => {
     const out = await act(pick, () => api("/api/choose", { kind: "video" }));
     const picked = out && out.picked ? [].concat(out.picked) : [];
     if (!picked.length) { if (out) stamp("No file picked."); return; }
     if (!many && picked.length === 1) startWith(picked[0], pick);
-    else addParts(picked, `${picked.length} file${picked.length > 1 ? "s" : ""} added as parts. Check the order, then join.`);
-  });
-  const add = el("button", { class: "ring", type: "button" }, icon("plus"), "Add as a part");
-  add.addEventListener("click", () => {
-    flash(add);
-    if (!addParts([input.value])) stamp("Paste a part's link first, or pick or drop files.", true);
+    else addParts(picked, `${picked.length} file${picked.length > 1 ? "s" : ""} added as parts. Check the order, then pull.`);
   });
   const help = many
     ? "Each part is pulled in turn and joined end to end. If one part repeats the end of the one before, " +
       "the repeat is found and left out, and any song that runs across a join is marked for a listen."
     : "A concert video, a stream, a playlist or a recording. You get one track per song, the talking in between " +
-      "on its own tracks, then titles, tags and a cover before it's pressed. Show split across a few videos? " +
-      "Add each as a part.";
+      "on its own tracks, then titles, tags and a cover before it's pressed.";
   const stage = el("section", { class: "stage", id: "drop-zone" },
     sleeveArt("Live Album · side A", many ? "In parts" : "Drop a show"),
     el("div", { class: "side" },
       el("h1", {}, many ? "Add the parts in order" : "Paste a link or drop a file"),
       el("p", {}, help),
       many ? partsList() : null,
-      el("div", { class: "link-row" }, input, pull),
-      el("div", { class: "or-row" }, el("span", { class: "soft" }, "or"), pick, add)));
+      el("div", { class: "link-row" }, input, add, pull),
+      el("p", { class: "hint soft" }, many ? "Add as many parts as the show has, then pull them together."
+        : "A show split across videos? Add each part."),
+      el("div", { class: "or-row" }, el("span", { class: "soft" }, "or"), pick)));
   setTimeout(() => input.focus(), 50);
   return stage;
 }
@@ -209,7 +233,27 @@ function workingScreen(job) {
       el("p", { class: "soft" }, job.words + (fraction != null && job.stage !== "setlist" ? ` · ${fraction}%` : "")),
       steps,
       el("div", { class: "bar" }, el("i", { style: `width:${fraction || 0}%` })),
-      el("p", {}, ""), stop));
+      el("p", { class: "hint soft", id: "job-note" }, job.note || ""), stop));
+}
+
+function stoppedScreen() {
+  const ok = el("button", { class: "ring go", type: "button", id: "stopped-ok" }, "OK");
+  ok.addEventListener("click", async () => {
+    const out = await act(ok, () => api("/api/clear", {}), "Ready for a new show");
+    if (out) { LA.draft = {}; LA.view = null; LA.parts = []; render(out); }
+  });
+  const note = el("div", { class: "note-scrim" },
+    el("div", { class: "stop-note", role: "alertdialog", "aria-modal": "true", "aria-labelledby": "stopped-title" },
+      el("p", { class: "caps" }, "Live Album"),
+      el("h2", { id: "stopped-title" }, "Stopped"),
+      el("p", {}, "Nothing was kept."),
+      ok));
+  note.addEventListener("keydown", (e) => { if (e.key === "Escape") ok.click(); });
+  setTimeout(() => ok.focus(), 60);
+  const behind = dropScreen();
+  behind.setAttribute("aria-hidden", "true");
+  behind.inert = true;
+  return el("div", {}, behind, note);
 }
 
 function failedScreen(job) {
@@ -217,11 +261,28 @@ function failedScreen(job) {
   again.addEventListener("click", () => startWith(job.sources || [job.source], again));
   const over = el("button", { class: "ring", type: "button" }, "Start over");
   over.addEventListener("click", () => act(over, () => api("/api/clear", {}), "Ready for a new show").then(refresh));
-  const stopped = job.stage === "stopped";
+  // The full detail stays out of sight unless he asks for it, to read or to copy when asking for help.
+  const box = el("div", { class: "details", hidden: true });
+  const details = el("button", { class: "ring", type: "button", id: "show-details", "aria-expanded": "false" }, "Details");
+  details.addEventListener("click", async () => {
+    const opening = box.hidden;
+    if (opening && !box.firstChild) {
+      const out = await act(details, () => api("/api/problem"));
+      if (!out) return;
+      const copy = el("button", { class: "ring small", type: "button" }, "Copy the details");
+      copy.addEventListener("click", () => act(copy, () => navigator.clipboard.writeText(out.text), "Details copied"));
+      box.append(el("pre", { class: "mono" }, out.text || "No details were kept."), copy);
+    } else flash(details);
+    box.hidden = !opening;
+    details.setAttribute("aria-expanded", String(opening));
+    details.textContent = opening ? "Hide details" : "Details";
+    stamp(opening ? "Details shown" : "Details hidden");
+  });
   return el("section", { class: "stage" },
-    sleeveArt(stopped ? "Stopped" : "Couldn't finish", stopped ? "Stopped" : "Skipped"),
+    sleeveArt("Couldn't finish", "Skipped"),
     el("div", { class: "side" },
-      el("h1", {}, stopped ? "Stopped" : "That one didn't work"),
-      stopped ? el("p", {}, "Nothing was written.") : el("p", { class: "problem" }, job.message),
-      el("div", { class: "btn-row" }, again, over)));
+      el("h1", {}, "That one didn't work"),
+      el("p", { class: "problem" }, job.message),
+      el("div", { class: "btn-row" }, again, over, details),
+      box));
 }

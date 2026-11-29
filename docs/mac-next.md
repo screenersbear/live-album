@@ -23,10 +23,22 @@ clapping, a room murmur), as Opus, AAC and lossless sources. These need your Mac
     all on. Move a cut, then look in `~/Library/Application Support/shakusky-brain/connected/live-album/`
     for `actions.jsonl`. Switch a kind off and check nothing new of that kind is written.
 11. **A show in parts.** Drop two or three videos of one concert on the window together (or use "Pick files"
-    and pick several). They should list in name order as parts, with Up and Remove. "Join 3 parts" should make
+    and pick several). They should list in name order as parts, with Up and Remove. "Pull 3 parts" should make
     one setlist, with "Part 2" lines on the strip and a note on any song that runs across a join.
-12. **Links as parts.** Paste a link, press "Add as a part", paste the next one, then "Join 2 parts".
+12. **Links as parts.** Paste a link, press "Another part" (just left of "Pull it"), paste the next one, then
+    "Pull 2 parts". Pasting the same video again should say "That's already part 1." and not add it.
 13. **A real YouTube playlist.** Paste a playlist link. It should ask "One album from the whole playlist" or
     "One album per video" and list the videos. Try one of each: one album, then one per video with
     "Next video" on the last screen.
+14. **A Mix link.** Paste a link with `&list=RD` in it (a YouTube Mix). It should pull only that video and
+    say so in one line under the steps, with no playlist question.
+15. **The first run.** Paste a plain YouTube link, then drop a video from the Mac. Both should get past
+    "Copy every sample" and "Listen for songs" to the setlist. (Every run stopped there before: this Mac's
+    ffmpeg has no soxr resampler.) Setup's last lines should say which resampler is used.
+16. **Stop.** Press Stop while it listens: a note says "Stopped. Nothing was kept." and OK goes back to the start.
+17. **Import a setlist.** On the sleeve, press "Import a setlist", paste a setlist.fm link for the show (or the
+    songs as text), press Apply. Song titles fill in order, talk and crowd keep their names, and artist,
+    venue and date fill from setlist.fm. A different count is said plainly. (setlist.fm couldn't be reached
+    from where this was built, so a real page is checked here first.)
+18. **Details.** If anything fails, the message is one plain sentence; "Details" shows the full log to copy.
 

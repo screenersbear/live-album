@@ -101,6 +101,9 @@ def _post(route, body):
     if route == "/api/edit":
         job().edit(body)
         return job().view()
+    if route == "/api/setlist":
+        job().import_setlist(body.get("text", ""))
+        return job().view()
     if route == "/api/cover":
         picked = body.get("path") or _choose("picture")
         if not picked:
@@ -159,6 +162,8 @@ class Handler(BaseHTTPRequestHandler):
     def _get(self, path, query):
         if path == "/api/job":
             return self._send(200, STATE["job"].view() if STATE["job"] else {"stage": "idle"})
+        if path == "/api/problem":
+            return self._send(200, {"text": STATE["job"].problem() if STATE["job"] else ""})
         if path == "/api/settings":
             return self._send(200, {**settings.load(), "mac": platform.system() == "Darwin"})
         if path == "/api/brain":

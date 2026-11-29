@@ -10,6 +10,7 @@ function screenFor(job) {
   if (PRESSING.includes(job.stage)) return "pressing";
   if (job.stage === "setlist") return LA.view === "sleeve" ? "sleeve" : "setlist";
   if (job.stage === "done") return "done";
+  if (job.stage === "stopped") return "stopped";
   return "failed";
 }
 
@@ -20,7 +21,7 @@ function render(job) {
   LA.screen = screen;
   const main = document.getElementById("screen");
   const build = { drop: dropScreen, working: workingScreen, pressing: pressingScreen, setlist: setlistScreen,
-    sleeve: sleeveScreen, done: doneScreen, failed: failedScreen, choose: chooseScreen }[screen];
+    sleeve: sleeveScreen, done: doneScreen, failed: failedScreen, choose: chooseScreen, stopped: stoppedScreen }[screen];
   main.replaceChildren(build(job));
   clearTimeout(pollTimer);
   if (screen === "working" || screen === "pressing") pollTimer = setTimeout(refresh, 700);

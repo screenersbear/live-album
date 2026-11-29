@@ -87,7 +87,9 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--green); out
 .side h1 { font-family: "Big Shoulders", sans-serif; font-weight: 800; font-size: 48px; line-height: .95;
            text-transform: uppercase; margin: 0 0 14px; }
 .side p { max-width: 430px; margin: 0 0 22px; }
-.link-row { display: grid; grid-template-columns: 1fr auto; gap: 12px; max-width: 520px; }
+.link-row { display: grid; grid-template-columns: minmax(180px, 1fr) auto auto; gap: 12px; max-width: 620px;
+            align-items: center; }
+.hint { font-size: 14px; margin: 10px 0 0; }
 .field { width: 100%; min-height: 44px; padding: 8px 2px; border: 0; border-bottom: 1.5px solid var(--ink);
          background: transparent; }
 .field::placeholder { color: var(--soft); }
@@ -233,3 +235,29 @@ body.with-panel main { margin-right: 400px; }
 .video-rows input { accent-color: var(--green); width: 16px; height: 16px; }
 .video-rows .mono { text-align: right; }
 .next-up { margin: -8px 0 22px; }
+
+/* A small note over the page (a stopped run). Not the browser's pop-up box, so it matches the app. */
+.note-scrim { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center;
+              background: rgba(49, 61, 69, .38); }
+.stop-note { background: var(--paper); border: 1px solid var(--ink); padding: 26px 30px 28px; width: min(360px, 90vw);
+        box-shadow: 8px 8px 0 var(--green); }
+.stop-note h2 { color: var(--ink); font-family: "Big Shoulders", sans-serif; font-weight: 800; font-size: 40px; text-transform: uppercase;
+           line-height: .95; margin: 6px 0 8px; }
+.stop-note p { margin: 0 0 20px; }
+.stop-note .ring.go { min-width: 120px; }
+
+/* Import a setlist, on the sleeve */
+.setlist-import { margin: 20px 0 6px; }
+.setlist-import > .btn-row { align-items: center; }
+#setlist-said { margin: 0; max-width: 52ch; }
+.import { margin-top: 12px; display: grid; gap: 10px; }
+.import[hidden] { display: none; }
+.import .btn-row { align-items: center; }
+.import textarea.field { min-height: 132px; padding: 10px 12px; border: 1.5px solid var(--ink); border-radius: 0;
+  background: #fff; color: var(--ink); font: 15px/1.45 inherit; resize: vertical; }
+
+/* Details of a failure, shown only on request */
+.details { margin-top: 14px; display: grid; gap: 10px; justify-items: start; max-width: 640px; }
+.details[hidden] { display: none; }
+.details pre { width: 100%; max-height: 260px; overflow: auto; margin: 0; padding: 10px 12px; background: #fff;
+  border: 1.5px solid var(--ink); font-size: 12px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }

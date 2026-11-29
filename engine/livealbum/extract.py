@@ -4,6 +4,8 @@
   All tracks are cut from this, sample-exact.
 - listen.wav: 16 kHz mono, only for listening for songs. Never used for output.
 """
+import functools
+import os
 import subprocess
 from pathlib import Path
 
@@ -25,7 +27,28 @@ def ffmpeg(args, progress=None, duration=0):
                     pass
     _, err = proc.communicate()
     if proc.returncode:
-        raise RuntimeError(f"ffmpeg stopped: {err.strip()[-400:]}")
+        # Never shown to him as is: it goes to problem.txt and the log, with the command that was run.
+        raise RuntimeError(f"ffmpeg stopped.\nCommand: {' '.join(cmd + args)}\nffmpeg said:\n{err.strip()[-6000:]}")
+
+
+@functools.lru_cache(maxsize=None)
+def has_soxr():
+    """Homebrew's ffmpeg is built without the soxr resampler, so it can't be assumed. Asked once."""
+    if os.environ.get("LIVEALBUM_NO_SOXR"):
+        return False
+    out = subprocess.run(["ffmpeg", "-hide_banner", "-nostdin", "-loglevel", "error", "-f", "lavfi",
+                          "-i", "sine=d=0.1:sample_rate=44100", "-af", "aresample=48000:resampler=soxr",
+                          "-f", "null", "-"], capture_output=True)
+    return out.returncode == 0
+
+
+def resample(rate=None):
+    """The best resampling this ffmpeg has: soxr at its highest precision, or else ffmpeg's own resampler
+    set to a long Kaiser filter, which is transparent for music too."""
+    head = f"aresample={rate}:" if rate else "aresample="
+    if has_soxr():
+        return head + "resampler=soxr:precision=28"
+    return head + "resampler=swr:filter_size=256:phase_shift=14:cutoff=0.97:filter_type=kaiser:kaiser_beta=12"
 
 
 def master_format(info):
@@ -46,7 +69,7 @@ def make_master(source, info, folder, progress=None):
 
 def make_listen(master, folder):
     out = Path(folder) / "listen.wav"
-    ffmpeg(["-i", str(master), "-ac", "1", "-ar", "16000", "-af", "aresample=resampler=soxr",
+    ffmpeg(["-i", str(master), "-ac", "1", "-ar", "16000", "-af", resample(),
             "-c:a", "pcm_f32le", str(out)])
     return out
 

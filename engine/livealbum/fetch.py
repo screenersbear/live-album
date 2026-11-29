@@ -4,7 +4,13 @@ The best audio stream is saved exactly as the site serves it, so nothing is lost
 The page's title, uploader, date, chapters and description come back too: they often hold the setlist.
 """
 import os
+import re
+import sys
 from pathlib import Path
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+from . import probe
+from .problems import LINK_NO_SOUND, NoSound, Plain, from_downloader
 
 
 class Cancelled(Exception):
@@ -14,6 +20,42 @@ class Cancelled(Exception):
 def looks_like_link(text):
     text = (text or "").strip().lower()
     return text.startswith(("http://", "https://", "www."))
+
+
+def _youtube(url):
+    host = urlsplit(url if "://" in url else "https://" + url).netloc.lower()
+    return host.endswith(("youtube.com", "youtu.be", "youtube-nocookie.com"))
+
+
+def is_mix(url):
+    """A YouTube Mix (list=RD...): an endless radio YouTube builds around one video, not a real playlist.
+    YouTube Music's own album and curated lists (RDCLAK...) are real lists and stay playlists."""
+    if not _youtube(url):
+        return False
+    lst = dict(parse_qsl(urlsplit(url if "://" in url else "https://" + url).query)).get("list", "")
+    return lst.startswith("RD") and not lst.startswith("RDCLAK")
+
+
+_YT_ID = re.compile(r"(?:youtube\.com/(?:watch\?(?:[^#]*&)?v=|live/|shorts/|embed/)|youtu\.be/)([\w-]{6,})", re.I)
+
+
+def part_key(source):
+    """What makes two parts the same: a YouTube video's id in any link form, otherwise the link or path."""
+    source = (source or "").strip()
+    found = _YT_ID.search(source)
+    if found:
+        return "yt:" + found.group(1)
+    return re.sub(r"^https?://(www\.)?", "", source, flags=re.I).rstrip("/").lower()
+
+
+def video_only(url):
+    """The same YouTube video with every playlist, radio and start-time part taken off."""
+    if not _youtube(url):
+        return url
+    full = url if "://" in url else "https://" + url
+    parts = urlsplit(full)
+    query = [(k, v) for k, v in parse_qsl(parts.query) if k == "v"]
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), ""))
 
 
 def _ydl(options):
@@ -62,6 +104,8 @@ def download_audio(url, folder, progress=None, should_stop=None):
     """Save the best audio stream into `folder`. Returns (path, meta)."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
+    if is_mix(url) or ("v=" in url and _youtube(url)):
+        url = video_only(url)      # one part is always one video, whatever list the link carries
 
     def hook(state):
         if should_stop and should_stop():
@@ -82,9 +126,32 @@ def download_audio(url, folder, progress=None, should_stop=None):
         "wait_for_video": (5, 60),
         "retries": 10, "fragment_retries": 10,
     }
-    with _ydl(options) as ydl:
-        info = ydl.extract_info(url, download=True)
-    path = _saved(folder)
+    # The best audio first. When the site hands back a file with no sound in it, ask once more for a
+    # different kind of file (an m4a, or the whole video) before giving up.
+    for attempt, fmt in enumerate(("bestaudio/best", "bestaudio[ext=m4a]/best[acodec!=none]/best")):
+        for old in folder.glob("source.*"):
+            if attempt:
+                old.unlink()
+        try:
+            with _ydl({**options, "format": fmt}) as ydl:
+                info = ydl.extract_info(url, download=True)
+        except Cancelled:
+            raise
+        except Exception as error:      # the downloader's own words go to the log only
+            if isinstance(error.__cause__ or error.__context__, Cancelled) or (should_stop and should_stop()):
+                raise Cancelled() from None
+            print(f"downloader: {error}", file=sys.stderr)
+            raise Plain(from_downloader(str(error))) from error
+        try:
+            path = _saved(folder)
+            probe.probe(path)
+            break
+        except NoSound:
+            print(f"downloader: no sound in {fmt} for this link", file=sys.stderr)
+        except Plain:
+            print(f"downloader: unreadable file from {fmt} for this link", file=sys.stderr)
+    else:
+        raise Plain(LINK_NO_SOUND)
     meta = _meta(info)
     meta["thumbnail_file"] = _thumbnail(folder)
     meta["frames_url"] = _video_url(info)
@@ -95,7 +162,7 @@ def _saved(folder):
     skip = {".jpg", ".jpeg", ".png", ".webp", ".part", ".ytdl", ".json"}
     files = [p for p in Path(folder).glob("source.*") if p.suffix.lower() not in skip]
     if not files:
-        raise RuntimeError("The link did not give any sound.")
+        raise Plain(LINK_NO_SOUND)
     return max(files, key=lambda p: p.stat().st_size)
 
 

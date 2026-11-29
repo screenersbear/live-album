@@ -52,7 +52,7 @@ function trackRow(job, i) {
   };
   title.addEventListener("change", save);
   title.addEventListener("keydown", (e) => { if (e.key === "Enter") title.blur(); });
-  const from = { page: "Title from the video's page", typed: "Your title", default: "" }[t.title_from] || "";
+  const from = { page: "Title from the video's page", typed: "Your title", setlist: "From your setlist", default: "" }[t.title_from] || "";
   const play = el("button", { class: "ring small icon-only", type: "button", "aria-label": `Play the start of track ${t.number}` },
     icon("play", "fill"));
   play.addEventListener("click", () => Player.play(play, t.start, Math.min(10, t.end - t.start), `Playing the start of track ${t.number}`));

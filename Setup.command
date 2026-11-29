@@ -67,6 +67,10 @@ import sys; sys.path.insert(0, '$REPO/engine')
 from livealbum import listen
 print('Engine OK' if listen.load_model() else 'Engine OK, but the listening model did not load: cuts will use the simple ear')"
 ffmpeg -hide_banner -encoders 2>/dev/null | grep -q libmp3lame && echo "ffmpeg OK (MP3 and FLAC)"
+"$SUPPORT/venv/bin/python3" -c "
+import sys; sys.path.insert(0, '$REPO/engine')
+from livealbum import extract
+print('Resampling: soxr' if extract.has_soxr() else 'Resampling: ffmpeg\'s own, set to its best (this ffmpeg has no soxr, which is fine)')"
 "$SUPPORT/venv/bin/python3" -m yt_dlp --version >/dev/null && echo "yt-dlp OK"
 [ -d "$HOME/Library/Application Support/shakusky-brain" ] && echo "shakusky's brain found: Live Album will send it notes" \
   || echo "shakusky's brain not found on this Mac: Live Album works the same, it just sends no notes"

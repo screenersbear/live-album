@@ -4,7 +4,7 @@ Rule: never make a file worse than what came in.
 - FLAC keeps the source's own sample rate. Bit depth: the source's own if it was lossless, 24-bit if it was
   lossy (a lossy decode carries more than 16 bits, so 24 keeps every one).
 - MP3 is LAME VBR V0: its best variable bitrate, about 245 kb/s, always above what video sites stream.
-  MP3 tops out at 48 kHz, so higher rates are resampled once with the soxr resampler at its best setting.
+  MP3 tops out at 48 kHz, so higher rates are resampled once with the best resampler ffmpeg has (soxr when it's there).
 - Original: when the source is lossy, the exact stream it came in, cut without re-encoding at all.
 """
 

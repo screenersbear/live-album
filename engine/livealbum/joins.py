@@ -18,6 +18,7 @@ TEMPLATE = 1.5          # seconds from the end of one part looked for at the sta
 GUARD = 0.1             # seconds at the end of a part let go when the next part has them too
 SEARCH = 90.0           # how far into the next part to look
 MATCH = 0.9             # how alike the sound must be to count as the same moment
+LEAST_NEW = 1.0         # a part that adds less new sound than this (seconds) is a repeat and is left out
 
 
 def target_format(infos):
@@ -33,12 +34,12 @@ def target_format(infos):
 
 
 def part_master(source, info, folder, k, rate, channels, codec):
-    """One part as a WAV in the shared format. Resampled only when its rate is lower, with soxr at its best."""
+    """One part as a WAV in the shared format. Resampled only when its rate is lower, with the best resampler this ffmpeg has."""
     out = Path(folder) / f"part{k + 1}.wav"
     args = ["-i", str(source), "-map", f"0:{info['stream']}", "-vn", "-sn", "-dn"]
     chain = []
     if info["sample_rate"] != rate:
-        chain.append(f"aresample={rate}:resampler=soxr:precision=28")
+        chain.append(extract.resample(rate))
     if info["channels"] != channels:
         chain.append(f"aformat=channel_layouts={'stereo' if channels == 2 else f'{channels}c'}")
     if chain:
@@ -104,6 +105,28 @@ def overlap(a_path, b_path, rate, channels):
     return a_frames - a_end, lo + fine + span
 
 
+def adds_nothing(a_path, b_path, rate):
+    """True when part B is already wholly inside part A (the same video twice, or a clip of A's ending),
+    so joining it would only play the same sound again. Two moments of B must both be found in A,
+    a few seconds in and near its end, the same distance apart, so a repeated chorus doesn't count."""
+    a_seconds, b_seconds = extract.frame_count(a_path) / rate, extract.frame_count(b_path) / rate
+    if b_seconds < TEMPLATE * 4 or b_seconds > a_seconds + LEAST_NEW:
+        return False
+    look = min(a_seconds, b_seconds + 10.0, 1800.0)       # B could only sit in A's last stretch
+    region_start = a_seconds - look
+    region = _mono(a_path, region_start, look, LISTEN_RATE).astype(np.float64)
+    spots = []
+    for at in (min(5.0, b_seconds / 4), b_seconds - TEMPLATE * 2):
+        tpl = _mono(b_path, at, TEMPLATE, LISTEN_RATE).astype(np.float64)
+        if np.sqrt(np.mean(tpl ** 2)) < 1e-4:
+            return False
+        where, score = _match(tpl, region)
+        if where is None or score < MATCH:
+            return False
+        spots.append(region_start + where / LISTEN_RATE - at)    # where B would start inside A
+    return abs(spots[0] - spots[1]) < 0.05 and spots[0] + b_seconds <= a_seconds + LEAST_NEW
+
+
 def concat(parts, cuts, out, codec):
     """Write the joined master: each part from its first new sample to its last kept one, end to end,
     nothing resampled again. cuts: [(first sample, samples dropped from the end)]."""
@@ -131,26 +154,48 @@ def combine(parts, folder, progress=None):
         wavs.append(part_master(source, info, folder, k, rate, channels, codec))
         if progress:
             progress((k + 1) / (len(parts) + 1))
-    found = [overlap(a, b, rate, channels) for a, b in zip(wavs, wavs[1:])]
-    firsts = [0] + [b_first for _, b_first in found]
-    drops = [a_drop for a_drop, _ in found] + [0]
-    master = concat(wavs, list(zip(firsts, drops)), folder / "master.wav", codec)
-    joins, at = [], 0
+    # Each part is matched against the last part kept. A part with (almost) nothing new is left out
+    # whole, so ffmpeg is never handed an empty piece and nothing plays twice.
+    least = int(LEAST_NEW * rate)
+    frames = [extract.frame_count(w) for w in wavs]
+    kept, firsts, drops, left_out = [], {}, {}, []
     for k, wav in enumerate(wavs):
-        if k:
-            joins.append({"sample": at, "at": at / rate, "part": k + 1,
+        if not kept:
+            if frames[k] < least and k < len(wavs) - 1:
+                left_out.append(k + 1)
+                continue
+            kept.append(k)
+            firsts[k], drops[k] = 0, 0
+            continue
+        if adds_nothing(wavs[kept[-1]], wav, rate):
+            left_out.append(k + 1)
+            continue
+        a_drop, b_first = overlap(wavs[kept[-1]], wav, rate, channels)
+        if frames[k] - b_first < least:
+            left_out.append(k + 1)
+            continue
+        drops[kept[-1]] = a_drop
+        kept.append(k)
+        firsts[k], drops[k] = b_first, 0
+    master = concat([wavs[k] for k in kept], [(firsts[k], drops[k]) for k in kept], folder / "master.wav", codec)
+    joins, at = [], 0
+    for n, k in enumerate(kept):
+        if n:
+            joins.append({"sample": at, "at": at / rate, "part": k + 1, "after": kept[n - 1] + 1,
                           "part_from": firsts[k] / rate,     # where in this part's own video the joined show picks up
-                          "repeat_trimmed": round((firsts[k] + drops[k - 1]) / rate, 3)})
-        at += extract.frame_count(wav) - firsts[k] - drops[k]
+                          "repeat_trimmed": round((firsts[k] + drops[kept[n - 1]]) / rate, 3)})
+        at += frames[k] - firsts[k] - drops[k]
     for wav in wavs:
         wav.unlink()
+    infos = [infos[k] for k in kept]
     lossless = all(i["lossless"] for i in infos)
     rates = sorted({i["bitrate"] for i in infos if i["bitrate"]})
     names = sorted({i["codec_name"] for i in infos})
     info = {"codec": "joined", "codec_name": " + ".join(names), "stream": 0, "sample_rate": rate,
             "channels": channels, "bits": {"pcm_s16le": 16, "pcm_s24le": 24}.get(codec, 0),
             "bitrate": rates[0] if rates else 0, "lossless": lossless, "duration": at / rate,
-            "has_video": any(i["has_video"] for i in infos), "parts": len(parts)}
+            "has_video": any(i["has_video"] for i in infos), "parts": len(kept),
+            "left_out": left_out}
     (folder / "joins.json").write_text(json.dumps(joins, indent=1))
     if progress:
         progress(1.0)
@@ -162,7 +207,7 @@ def mark(tracks, joins, near=3.0):
     for j in joins:
         for t in tracks:
             if t["type"] == "song" and t["start"] + near < j["at"] < t["end"] - near:
-                t["check"] = (f"This song runs from part {j['part'] - 1} into part {j['part']}. "
+                t["check"] = (f"This song runs from part {j.get('after', j['part'] - 1)} into part {j['part']}. "
                               f"Listen at the join, {_clock(j['at'])}.")
                 t["join_at"] = j["at"]
             elif abs(t["start"] - j["at"]) <= near and t is not tracks[0]:

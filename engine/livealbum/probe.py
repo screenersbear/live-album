@@ -5,6 +5,8 @@ Everything downstream reads this so nothing is ever made at a lower quality than
 import json
 import subprocess
 
+from .problems import NoSound, Plain
+
 LOSSLESS = {"flac", "alac", "wavpack", "ape", "tta", "truehd", "mlp"}
 FLOAT_FORMATS = {"flt", "fltp", "dbl", "dblp"}
 # Plain names for the codecs he will see most.
@@ -17,15 +19,35 @@ def run_json(args):
     return json.loads(out or "{}")
 
 
+def _decodes(path, index, seconds=5):
+    """True when the stream gives real samples. A stream can be listed yet hold no packets
+    (a half-finished download, or a site serving an empty track), and ffmpeg then stops with nothing written."""
+    try:
+        out = subprocess.run(["ffmpeg", "-hide_banner", "-nostdin", "-loglevel", "error", "-i", str(path),
+                              "-map", f"0:{index}", "-t", str(seconds), "-ac", "1", "-ar", "8000",
+                              "-f", "s16le", "-"], capture_output=True, timeout=120)
+    except subprocess.TimeoutExpired:
+        return False
+    return out.returncode == 0 and len(out.stdout) > 0
+
+
 def probe(path):
     """Return a dict describing the best audio stream in `path` (and whether the file has video)."""
-    data = run_json(["ffprobe", "-v", "error", "-print_format", "json", "-show_format", "-show_streams", str(path)])
+    try:
+        data = run_json(["ffprobe", "-v", "error", "-print_format", "json", "-show_format", "-show_streams",
+                         str(path)])
+    except (subprocess.CalledProcessError, json.JSONDecodeError):
+        raise Plain("That file can't be read. It may be broken or only partly downloaded.") from None
     streams = data.get("streams", [])
     audio = [s for s in streams if s.get("codec_type") == "audio"]
     if not audio:
-        raise ValueError("There is no sound in this file.")
-    # The best audio stream: most channels, then highest rate, then highest bitrate.
-    best = max(audio, key=lambda s: (int(s.get("channels", 0)), int(s.get("sample_rate", 0)), int(s.get("bit_rate", 0) or 0)))
+        raise NoSound("There is no sound in this file.")
+    # The best audio stream that really gives sound: most channels, then highest rate, then highest bitrate.
+    audio.sort(key=lambda s: (int(s.get("channels", 0)), int(s.get("sample_rate", 0)), int(s.get("bit_rate", 0) or 0)),
+               reverse=True)
+    best = next((s for s in audio if _decodes(path, s.get("index", 0))), None)
+    if best is None:
+        raise NoSound("This file has a sound track with nothing in it. It may be only partly downloaded.")
     codec = best.get("codec_name", "unknown")
     fmt = data.get("format", {})
     duration = float(best.get("duration") or fmt.get("duration") or 0)
