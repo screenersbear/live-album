@@ -54,3 +54,7 @@ clapping, a room murmur), as Opus, AAC and lossless sources. These need your Mac
     opens the Mac's folder picker; Start saves it, and the page doesn't show again.
 23. **Level.** Press a quiet phone recording with "Louder, gentle limiter". The last screen and
     `Quality check.txt` should say how much it was raised and that the loudest peak is at or under -1.0 dBTP.
+24. **Setlist while naming.** On the setlist screen (before the sleeve), press "Import a setlist", paste the
+    songs and Apply. Only songs take titles; talking shows as Speech 1, applause as Audience 1, dead air as
+    Silence 1. Rename one of them, apply the setlist again: your name stays. On the sleeve, artist, venue and
+    date from a setlist.fm link should be filled in.

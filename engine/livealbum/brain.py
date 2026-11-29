@@ -15,8 +15,8 @@ APP_ID = "live-album"
 KINDS = [
     {"id": "cuts", "name": "Cut points you move",
      "says": "When you move a cut: which way, by how many seconds, and what sits on each side of it."},
-    {"id": "types", "name": "Song or banter fixes",
-     "says": "When you change a track between song, banter, crowd or other, add a cut, or join two tracks."},
+    {"id": "types", "name": "Song or speech fixes",
+     "says": "When you change a track between song, speech, audience or other, add a cut, or join two tracks."},
     {"id": "names", "name": "Titles and tags you pick",
      "says": "The song titles you set, whether they came from the video's page, and the album's artist and genre."},
     {"id": "quality", "name": "Quality settings you change",

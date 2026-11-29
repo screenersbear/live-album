@@ -70,12 +70,12 @@ def test_titles_go_on_songs_in_order_and_nothing_is_recut():
     said = si.apply(data, album, si.read(LINK, get=lambda u: PAGE))
     songs = [t["title"] for t in data["tracks"] if t["type"] == "song"]
     assert songs == ["Wildflower", "Night Drive", "Rock & Roll Heart"]
-    assert next(t for t in data["tracks"] if t["type"] == "banter")["title"] == "Talk"
+    assert next(t for t in data["tracks"] if t["type"] == "banter")["title"] == "Speech 1"
     assert [(t["start"], t["end"]) for t in data["tracks"]] == cuts
     assert album == {"artist": "The Night Owls", "album_artist": "The Night Owls",
                      "album": "Live at The Roundhouse, London, England", "venue": "The Roundhouse, London, England",
                      "date": "2024-11-23"}
-    assert said == "3 titles placed from the setlist."
+    assert said == "3 titles placed from the setlist. 1 part with no music skipped."
 
 
 def test_more_songs_on_the_setlist_than_in_the_show():
@@ -90,7 +90,7 @@ def test_fewer_songs_on_the_setlist_than_in_the_show():
     said = si.apply(data, {}, {"songs": ["A", "B"]})
     assert said.startswith("Setlist has 2 songs, the show has 3.")
     last = [t for t in data["tracks"] if t["type"] == "song"][-1]
-    assert last["title"] == "Track 4" and "setlist ran out" in last["check"]
+    assert last["title"] == "Song 3" and "setlist ran out" in last["check"]
     # A second, longer paste clears the mark it made.
     si.apply(data, {}, {"songs": ["A", "B", "C"]})
     assert last["title"] == "C" and last["check"] == ""
@@ -100,4 +100,4 @@ def test_songs_left_off_the_album_are_skipped():
     data = _show(3)
     data["tracks"][0]["keep"] = False
     si.apply(data, {}, {"songs": ["B", "C"]})
-    assert [t["title"] for t in data["tracks"] if t["type"] == "song"] == ["Track 1", "B", "C"]
+    assert [t["title"] for t in data["tracks"] if t["type"] == "song"] == ["Song 1", "B", "C"]

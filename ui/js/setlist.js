@@ -2,7 +2,7 @@
 function counts(tracks) {
   const n = { song: 0, banter: 0, crowd: 0, other: 0 };
   tracks.forEach((t) => n[t.type]++);
-  const words = [["song", "song", "songs"], ["banter", "banter", "banter"], ["crowd", "crowd", "crowd"], ["other", "other", "other"]]
+  const words = [["song", "song", "songs"], ["banter", "speech", "speech"], ["crowd", "audience", "audience"], ["other", "other", "other"]]
     .filter(([k]) => n[k]).map(([k, one, many]) => `${n[k]} ${n[k] === 1 ? one : many}`);
   return words.join(", ");
 }
@@ -79,6 +79,37 @@ function trackRow(job, i) {
   return row;
 }
 
+/* His setlist, pasted as text or a setlist.fm link, right where the songs are named: titles go onto the songs in
+   order, parts with no music are skipped, nothing is re-cut. Artist, venue and date carry on to the sleeve. */
+function setlistPart(job) {
+  const open = LA.importOpen || !!job.setlist_note;
+  const toggle = el("button", { class: "ring small", type: "button", id: "import-setlist", "aria-expanded": String(open) },
+    icon("plus"), "Import a setlist");
+  toggle.addEventListener("click", () => { flash(toggle); LA.importOpen = !open; render(job);
+    stamp(LA.importOpen ? "Paste the setlist" : "Closed"); });
+  const box = el("div", { class: "import", hidden: !open });
+  const text = el("textarea", { class: "field", id: "setlist-text", rows: 6, spellcheck: "false",
+    "aria-label": "Setlist", placeholder: "One song per line, or a setlist.fm link" }, LA.importText || "");
+  text.addEventListener("input", () => { LA.importText = text.value; });
+  const apply = el("button", { class: "ring go small", type: "button", id: "apply-setlist" }, "Apply");
+  apply.addEventListener("click", async () => {
+    if (!text.value.trim()) { flash(apply); stamp("Paste the setlist or a setlist.fm link first.", true); return; }
+    const out = await act(apply, () => api("/api/setlist", { text: text.value }), (o) => o.setlist_note);
+    if (!out) return;
+    const d = LA.draft;
+    if (d.album) {   // the sleeve was already opened once: carry the setlist's details into what's there
+      for (const k of ["artist", "album_artist", "album", "venue", "date"]) if (out.album[k]) d.album[k] = out.album[k];
+      if (d.album.album_artist === d.album.artist) d.album.album_artist = "";
+    }
+    LA.importText = ""; const y = window.scrollY; render(out); window.scrollTo(0, y);
+  });
+  box.append(text, el("div", { class: "btn-row" }, apply,
+    el("span", { class: "soft" }, "Titles go onto the songs in order. Speech, audience and silence are skipped. No cut moves.")));
+  return el("div", { class: "setlist-import" },
+    el("div", { class: "btn-row" }, toggle, job.setlist_note ? el("p", { class: "soft", id: "setlist-said" }, job.setlist_note) : null),
+    box);
+}
+
 function setlistScreen(job) {
   const flagged = job.tracks.filter((t) => t.check).length;
   const next = el("button", { class: "ring go", type: "button" }, "Next: the sleeve");
@@ -111,6 +142,7 @@ function setlistScreen(job) {
         el("p", {}, `${job.tracks.length} tracks: ${counts(job.tracks)}. ` +
           (flagged ? `${flagged} marked to listen to.` : "Nothing marked to listen to.") + " " + notes.join(" "))),
       next),
+    setlistPart(job),
     el("div", { class: "wave-wrap" }, canvas),
     zoom,
     el("div", { class: "wave-tools" }, hear, add, at, legend),

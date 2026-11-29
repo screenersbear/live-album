@@ -2,7 +2,7 @@
 
 Every cut still lands on a zero crossing. Every fix is offered to the brain (if that kind is switched on).
 """
-from .analyze import name_tracks
+from .analyze import has_music, name_tracks, no_music_kind
 from .cutpoint import zero_crossing
 
 TYPES = ("song", "banter", "crowd", "other")
@@ -51,7 +51,14 @@ def add_cut(job, seconds, brain=None):
         new.pop(key, None)
     tracks.insert(i + 1, new)
     _set_boundary(job, i + 1, seconds)
-    name_tracks(tracks)
+    # A cut that splits off a stretch with no music (silence, talking, the crowd) makes that piece a
+    # speech or audience track, so it's never called a song or given a song title from a setlist.
+    for piece in (old, new):
+        if piece["type"] == "song" and not piece.get("type_from") and not has_music(job, piece):
+            piece["type"], piece["label"] = no_music_kind(job, piece), ""
+            if piece.get("title_from") in ("default", "", None):
+                piece["title"] = ""
+    name_tracks(tracks, job)
     if brain:
         brain.record("types", "add", "cut", {"inside": old["type"]})
     return _renumber(tracks)
@@ -67,7 +74,7 @@ def join(job, i, brain=None):
     tracks[i - 1]["check"] = ""
     if brain:
         brain.record("types", "remove", "cut", {"before": tracks[i - 1]["type"], "after": gone["type"]})
-    return _renumber(tracks)
+    return name_tracks(tracks, job)
 
 
 def set_type(job, track_id, kind, label="", brain=None):
@@ -76,9 +83,10 @@ def set_type(job, track_id, kind, label="", brain=None):
     t = _find(job, track_id)
     was = t["type"]
     t["type"], t["label"] = kind, (label.strip()[:40] if kind == "other" else "")
+    t["type_from"] = "typed"           # his choice: never changed back by the app
     if t["title_from"] == "default":
         t["title"] = ""
-    name_tracks(job["tracks"])
+    name_tracks(job["tracks"], job)
     if brain and was != kind:
         brain.record("types", "change", f"{was} to {kind}", {"label": t["label"]} if t["label"] else None)
     return t

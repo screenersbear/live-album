@@ -16,8 +16,13 @@ repeat is found by its sound and left out, and a part that's only a repeat is le
 can't be added twice. A song that runs across a join is never cut there; it's marked so
 you can listen at the join.
 
-**Import a setlist.** On the sleeve, paste the setlist (one song per line, or a setlist.fm link) and the
-song titles fill in order, with artist, venue and date from setlist.fm. Then fix anything by hand. No cut moves.
+**Import a setlist.** On the setlist screen, where the songs are named, paste the setlist (one song per line, or a
+setlist.fm link) and the song titles fill in order, with artist, venue and date from setlist.fm carried to the
+sleeve. Parts with no music are skipped: they never get a song's title, and a piece of silence cut off a song
+stops counting as a song. Then fix anything by hand. No cut moves.
+
+**Names for parts with no music.** Talking is "Speech 1, Speech 2…", applause and crowd noise "Audience 1…", and
+dead air "Silence 1…". Each can be renamed like any title, and a typed name is never changed.
 
 **Zoom in on the strip.** Zoom in, Zoom out and Whole show sit under the strip, or pinch (Ctrl+scroll) on it.
 Zoomed in, drag the strip or swipe sideways to move along, and every cut row has "Zoom here" for 4 seconds
