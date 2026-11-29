@@ -26,6 +26,16 @@ next one; a minute or more gets its own Speech track (both lengths are in Settin
 the setlist screen and the talking on the end of each song is lifted out into its own Speech track, and every
 Speech track is left off the album. Untick it and everything goes back. Talking over the music itself stays in.
 
+**Joining, and talk that rides on a song.** Join on a cut makes the two tracks either side one track; when one of
+them is a song and the other isn't, the song keeps its name and the speech or applause rides on it. A track that
+isn't a song also has "Join onto" buttons for the track before and the track after, so talk that introduces the
+next song can go onto that song. Talk riding on a song shows in mango under a green bracket on the strip, and in
+the list ("0:40 of talking on the end, from 4:12") with Listen, Move onto the next track and Its own track.
+
+**Undo.** Every fix on the setlist screen (cuts, joins, types, titles, Keep, the setlist, Cut out the talking) can
+be undone and redone: the Undo and Redo buttons, or Command-Z and Shift-Command-Z (in a text box those undo the
+typing). The note beside the buttons says what was undone.
+
 **Names for parts with no music.** Talking is "Speech 1, Speech 2…", applause and crowd noise "Audience 1…", and
 dead air "Silence 1…". Each can be renamed like any title, and a typed name is never changed.
 

@@ -62,3 +62,9 @@ clapping, a room murmur), as Opus, AAC and lossless sources. These need your Mac
     the end of the song before, and the next song should start on its first note. Tick "Cut out the talking":
     each bit of talk becomes a Speech track, unticked "Keep". Press it and check no talking is in the files.
     Untick it and the tracks go back as they were.
+26. **Undo in the app.** On the setlist screen, join two tracks, then press Command-Z: the join comes back
+    apart and the note says "Undid joining…". Shift-Command-Z puts it back. Click into a title, type, press
+    Command-Z: only the typing is undone, not the last fix. Edit > Undo and Edit > Redo in the menu bar do the same.
+27. **Talk on a song.** Find a song whose list row says "of talking on the end". Listen to it, then press "Move
+    onto" the next song: the talk should now play at the start of that song, shaded on the strip under its green
+    bracket. "Its own track" lifts it out as a Speech track.

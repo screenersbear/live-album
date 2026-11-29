@@ -52,7 +52,16 @@ function confirmStartOver() {
 document.getElementById("open-settings").addEventListener("click", (e) => { flash(e.currentTarget); openPanel("settings"); });
 document.getElementById("open-brain").addEventListener("click", (e) => { flash(e.currentTarget); openPanel("brain"); });
 document.getElementById("panel-close").addEventListener("click", (e) => { flash(e.currentTarget); closePanel(); stamp("Closed"); });
-window.liveAlbumMenu = (kind) => openPanel(kind);   // the Mac menu bar's items call this
+window.liveAlbumMenu = (kind) => {   // the Mac menu bar's items call this
+  if (kind === "undo" || kind === "redo") {
+    const t = document.activeElement;
+    const typing = t && (t.tagName === "TEXTAREA" || t.isContentEditable || (t.tagName === "INPUT" && !/checkbox|radio|range/.test(t.type)));
+    if (typing) document.execCommand(kind);          // inside a text box: the box's own undo
+    else if (typeof stepBack === "function") stepBack(kind === "redo");
+    return;
+  }
+  openPanel(kind);
+};
 
 // Settings first, so the first-run overview shows before the drop screen.
 api("/api/settings").then((s) => { LA.settings = s; }).catch(() => { LA.settings = null; }).finally(refresh);

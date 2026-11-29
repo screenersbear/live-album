@@ -87,11 +87,28 @@ function drawWave(canvas, job, playhead, focusCut) {
     const tr = typeAt(t0 + per / 2);
     const h = Math.max(1, peaks[i] * (mid - 4));
     g.globalAlpha = tr && tr.keep === false ? 0.25 : 1;
-    g.fillStyle = WAVE_COLORS[tr ? tr.type : "other"];
+    const mid0 = t0 + per / 2;
+    const talking = tr && tr.type === "song" &&
+      ((tr.talk_at != null && mid0 >= tr.talk_at) || (tr.talk_until != null && mid0 < tr.talk_until));
+    g.fillStyle = talking ? WAVE_COLORS.banter : WAVE_COLORS[tr ? tr.type : "other"];
     if (tr && tr.type === "crowd" && i % 2) g.globalAlpha *= 0.35;   // crowd shows hatched: shape, not only colour
     g.fillRect(x0, mid - h, Math.max(1, x1 - x0 - (x1 - x0 > 3 ? 0.4 : 0)), h * 2);
   }
   g.globalAlpha = 1;
+  // Talking riding on a song: a green bracket under it, so it reads as part of that song (shape, not only colour).
+  job.tracks.forEach((tr) => {
+    if (tr.type !== "song") return;
+    const spans = [];
+    if (tr.talk_until != null) spans.push([tr.start, tr.talk_until]);
+    if (tr.talk_at != null) spans.push([tr.talk_at, tr.end]);
+    spans.forEach(([a, b]) => {
+      if (b < v.start || a > v.end) return;
+      const x0 = Math.max(0, xOf(a)), x1 = Math.min(width, xOf(b)), y = height - 19;
+      g.strokeStyle = WAVE_COLORS.song; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(x0 + 1, y - 4); g.lineTo(x0 + 1, y); g.lineTo(x1 - 1, y); g.lineTo(x1 - 1, y - 4); g.stroke();
+      if (!v.whole && x1 - x0 > 40) { g.fillStyle = WAVE_COLORS.song; g.fillText("Talk", x0 + 5, y - 6); }
+    });
+  });
   const seen = (t) => t >= v.start && t <= v.end;
   // Cuts, numbered like the list below.
   g.font = "500 10px 'Plex Mono', monospace";

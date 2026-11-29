@@ -15,6 +15,7 @@
 | Titles | `setlist.py` | Chapters or a timed setlist in the description name the songs. |
 | Press | `export.py`, `quality.py` | FLAC, MP3 (VBR) and the original stream, from the same exact sample edges. |
 | Tags | `tags.py` | Title, track number, album, artist, album artist, genre, date, comment and cover. |
+| Fixes | `edits.py`, `jobs.py` | His fixes on the setlist screen: move, add or remove a cut, join a track onto either neighbour (a song always keeps its name), move or lift out the talk riding on a song (`talk_at` / `talk_until`). Each fix is kept as a step that Undo and Redo walk back and forth. |
 | Check | `verify.py` | FLAC compared sample for sample with the source, MP3 length and bandwidth, original codec, and the FLAC tracks together equal the whole show. |
 
 ## Rules that never bend
