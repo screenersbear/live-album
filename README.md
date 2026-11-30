@@ -29,7 +29,8 @@ each says "Left off: Cut out the talking is ticked". Untick it and everything go
 
 **Listen here** on the strip plays on from the spot until you stop it (the button again, or the space bar), with a
 green line running across the strip; zoomed in, the strip moves along with it. Clicking the strip while it plays
-carries on from there.
+carries on from there. Each cut's arrowhead at the top of the strip is a handle: drag it and the cut moves, with
+its time shown as you drag (Undo takes it back); click it to hear the cut in the box.
 
 **Hearing a cut.** "Hear where Song 1 ends and Song 2 starts" under each cut opens a box that shows what's playing:
 the end of one track running into the start of the next, each named, the cut as an ink line with a mango tag, and a

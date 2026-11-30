@@ -84,3 +84,6 @@ clapping, a room murmur), as Opus, AAC and lossless sources. These need your Mac
 32. **Listen here plays on.** Click the strip near the start of a song and press Listen here: it should play on past
     30 s and across songs with no gap or click every 20 s, a green line running across. Press Space: it stops and
     the spot is where it stopped; Space again carries on. Zoom in while it plays: the strip moves along with it.
+33. **Drag a cut.** Hover a cut's arrowhead at the top of the strip: the pointer becomes a sideways arrow. Drag it a
+    little: the cut follows with a mango tag showing its time, and on letting go the list below shows the new time.
+    Command-Z puts it back. A plain click on the arrowhead opens the box for that cut.

@@ -98,6 +98,24 @@ def main(show, out):
             page.wait_for_function("!ShowPlay.playing() && LA.playhead > 54")
             print("LISTEN HERE STOPPED AT", page.evaluate("LA.playhead"))
 
+            # Drag cut 2's arrowhead along the strip: the time shows while dragging, the list and Undo follow.
+            page.evaluate("window.scrollTo(0, 0)")
+            box2 = page.locator(".wave").bounding_box()
+            was2 = page.evaluate("LA.job.tracks[2].start")
+            x = box2["x"] + was2 / page.evaluate("LA.job.duration") * box2["width"]
+            page.mouse.move(x, box2["y"] + 3)
+            page.mouse.down()
+            for step in range(1, 9):
+                page.mouse.move(x - step * 4, box2["y"] + 3)
+            page.wait_for_timeout(200)
+            page.screenshot(path=str(out / "49-dragging-a-cut.png"),
+                            clip={"x": 0, "y": box2["y"] - 20, "width": 1320, "height": box2["height"] + 40})
+            page.mouse.up()
+            page.wait_for_function(f"LA.job.tracks[2].start < {was2} - 3 && LA.job.undo && LA.job.undo.includes('cut')")
+            print("CUT 2 DRAGGED", was2, "->", page.evaluate("LA.job.tracks[2].start"), page.evaluate("LA.job.undo"))
+            page.keyboard.press("Meta+z" if sys.platform == "darwin" else "Control+z")
+            page.wait_for_function(f"Math.abs(LA.job.tracks[2].start - {was2}) < 0.01")
+
             # A cut heard in the box, the line running across.
             page.locator(".hear-cut").first.click()
             page.wait_for_selector(".listen-box[open]")

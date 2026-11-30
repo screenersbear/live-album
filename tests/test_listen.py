@@ -70,3 +70,12 @@ def test_listen_here_plays_on_until_stopped():
     assert 'e.code !== "Space"' in stream
     assert "ShowPlay.now()" in (JS / "wave.js").read_text()                # the running line on the strip
     assert "ShowPlay.stop()" in (JS / "api.js").read_text()                # one thing plays at a time
+
+
+def test_a_cuts_arrowhead_drags_the_cut():
+    """His words: "allow clicking the arrowhead at the top of the wave form to let you move that cut"."""
+    wave = (JS / "wave.js").read_text()
+    assert "function cutHandleAt" in wave and "setPointerCapture" in wave
+    assert 'edit(null, { do: "move", index: i, seconds: moved.t }' in wave            # through edit, so Undo has it
+    assert 'Listen.open({ kind: "cut", i })' in wave                                  # a plain click hears it
+    assert "LA.dragCut" in wave and "tag(g, `Cut ${i} · ${clock(at, true)}`" in wave   # the time while dragging
