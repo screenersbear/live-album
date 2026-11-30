@@ -24,9 +24,10 @@ function cutRow(job, i) {
     });
     return b;
   };
-  const hear = el("button", { class: "ring small", type: "button" }, icon("play", "fill"), "Listen to the cut");
-  hear.addEventListener("click", () => { LA.focusCut = i; Player.play(hear, t.start - 4, 8, `Playing 4 s either side of cut ${i}`); });
-  const look = el("button", { class: "ring small", type: "button", title: "Zoom the strip in on this cut" }, icon("zoom"), "Zoom here");
+  const hear = el("button", { class: "ring small hear-cut", type: "button", title: "Plays 4 s either side, in a box that shows it" },
+    icon("play", "fill"), `Hear where ${short(job.tracks[i - 1])} ends and ${short(t)} starts`);
+  hear.addEventListener("click", () => { LA.focusCut = i; redrawWave(); Listen.open({ kind: "cut", i }); });
+  const look = el("button", { class: "ring small", type: "button", title: "Zoom the strip in on this cut" }, icon("zoom"), "Show on the strip");
   look.addEventListener("click", () => {
     flash(look);
     LA.focusCut = i;
@@ -35,15 +36,12 @@ function cutRow(job, i) {
     document.querySelector(".wave")?.scrollIntoView({ block: "center", behavior: "smooth" });
     stamp(`Zoomed in on cut ${i}, 4 s either side`);
   });
-  const join = el("button", { class: "ring small join-cut", type: "button", title: `Make tracks ${i} and ${i + 1} one track` },
-    icon("join"), `Join ${i} and ${i + 1}`);
-  join.addEventListener("click", () => edit(join, { do: "join", index: i }, `Joined tracks ${i} and ${i + 1}`));
+  // Joining lives on the tracks ("Join onto ..."), which say which name stays: one way to join, not two.
   return el("div", { class: "cut" },
     el("span", {}),
     el("span", { class: "where" }, icon("cut"), el("span", { class: "mono" }, clock(t.start, true))),
     el("div", { class: "nudges" }, move(-1, "1 second earlier"), move(-0.1, "a tenth earlier"),
-      move(0.1, "a tenth later"), move(1, "1 second later"), hear, look),
-    join);
+      move(0.1, "a tenth later"), move(1, "1 second later"), hear, look));
 }
 
 function trackRow(job, i) {
@@ -62,9 +60,9 @@ function trackRow(job, i) {
   title.addEventListener("change", save);
   title.addEventListener("keydown", (e) => { if (e.key === "Enter") title.blur(); });
   const from = { page: "Title from the video's page", typed: "Your title", setlist: "From your setlist", default: "" }[t.title_from] || "";
-  const play = el("button", { class: "ring small icon-only", type: "button", "aria-label": `Play the start of track ${t.number}` },
-    icon("play", "fill"));
-  play.addEventListener("click", () => Player.play(play, t.start, Math.min(10, t.end - t.start), `Playing the start of track ${t.number}`));
+  const play = el("button", { class: "ring small icon-only", type: "button", "aria-label": `Hear the start of track ${t.number}`,
+    title: `Hear the start of track ${t.number}` }, icon("play", "fill"));
+  play.addEventListener("click", () => Listen.open({ kind: "track", id: t.id }));
   const keep = el("input", { type: "checkbox", checked: t.keep !== false });
   keep.addEventListener("change", () => edit(null, { do: "keep", id: t.id, keep: keep.checked },
     keep.checked ? `Track ${t.number} will be pressed` : `Track ${t.number} left off the album`));

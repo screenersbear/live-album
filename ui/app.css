@@ -147,11 +147,10 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--green); out
 .keep input { width: 16px; height: 16px; accent-color: var(--green); }
 .cut { padding: 6px 0; border-bottom: 1px solid var(--hair); background: rgba(19, 128, 63, .04); }
 .cut .where { grid-column: 2 / 3; display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--green); }
-.nudges { grid-column: 3 / 5; display: grid; grid-template-columns: repeat(4, 64px) max-content max-content; gap: 6px; }
+.nudges { grid-column: 3 / -1; display: grid; grid-template-columns: repeat(4, 64px) max-content max-content; gap: 6px; }
 .nudges .ring.small:nth-child(n+5) { padding-left: 10px; padding-right: 10px; }
 .nudges .ring { padding: 4px 0; }
 .cut .ring.icon-only { width: 44px; padding: 0; }
-.cut .join-cut { grid-column: 5 / -1; justify-self: end; white-space: nowrap; }
 .foot { display: flex; justify-content: space-between; align-items: center; margin-top: 30px; gap: 16px; }
 
 /* Sleeve screen */
@@ -316,3 +315,4 @@ body.with-panel main { margin-right: 400px; }
 .undo-row { margin: 0 0 6px; gap: 8px; align-items: center; }
 .undo-row .ring:disabled { opacity: .4; cursor: default; background: transparent; color: var(--ink); }
 #undo-said { margin: 0; }
+

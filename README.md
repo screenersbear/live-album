@@ -26,9 +26,15 @@ next one; a minute or more gets its own Speech track (both lengths are in Settin
 the setlist screen and the talking on the end of each song is lifted out into its own Speech track, and every
 Speech track is left off the album. Untick it and everything goes back. Talking over the music itself stays in.
 
-**Joining, and talk that rides on a song.** Join on a cut makes the two tracks either side one track; when one of
-them is a song and the other isn't, the song keeps its name and the speech or applause rides on it. A track that
-has buttons for the track before and the track after that name it ("Join onto 4. Night Drive", or "Add 5. Speech 2
+**Hearing a spot.** Every listen button opens a box that shows what's playing: the shape of that stretch, each
+track's name where it starts, the cut or the talking marked in mango, and a green line running across as it plays.
+"Hear where Song 1 ends and Song 2 starts" plays 4 s either side of a cut, and the box has the 1 s and 0.1 s moves
+so the cut can be placed while watching; it plays again after each move. "Hear the talk" has Move onto and Its own
+track in the box. Click the shape to play from any spot.
+
+**Joining, and talk that rides on a song.** Every track has buttons for the track before and the track after that
+name it; when one of them is a song and the other isn't, the song keeps its name and the speech or applause rides on
+it. The buttons name the track they join ("Join onto 4. Night Drive", or "Add 5. Speech 2
 to this" on a song), so talk that introduces the next song can go onto that song. A track made by joining has
 "Split back into 2" (or 3…) to put back the cuts first found inside it, and "Reset all cuts" beside Undo puts every
 cut back as first found, keeping titles you typed and types you chose.

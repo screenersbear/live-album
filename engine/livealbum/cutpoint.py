@@ -75,12 +75,12 @@ def place(tracks, listen_path, master, rate, channels):
             hi, sure = onsets.find(samples, model, lo, nxt.get("music_start", nxt["start"]))
             nxt["onset"] = round(hi, 3)
             if not sure:
-                nxt["check"] = nxt["check"] or "Hard to hear where this song starts. Listen to the cut."
+                nxt["check"] = nxt["check"] or "Hard to hear where this song starts. Hear the cut just above it."
         else:
             hi = nxt["end"] - 0.5
         if hi - lo < 0.25:
             cut = (lo + hi) / 2 if hi > lo else hi
-            nxt["check"] = nxt["check"] or "This song may run straight on from the last one. Listen to the cut."
+            nxt["check"] = nxt["check"] or "This song may run straight on from the last one. Hear the cut just above it."
         elif prev["type"] == "song" and nxt["type"] == "song":
             talk = prev.get("tail_talk")
             if talk:

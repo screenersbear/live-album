@@ -1,0 +1,32 @@
+name: screens (temporary)
+on:
+  push:
+    branches: [listen-popup]
+jobs:
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pip install -r engine/requirements.txt pytest playwright && python -m playwright install --with-deps chromium
+      - name: Build a show with talk, applause and silence
+        run: |
+          cd tests && python -c "
+          import conftest, test_setlist_naming as t, shutil
+          wav, at = t._show_with_silence()
+          shutil.copy(wav, '/tmp/Night Owls - Live at The Roundhouse.wav')
+          "
+      - run: python tests/tools/screens_listen.py "/tmp/Night Owls - Live at The Roundhouse.wav" shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: shots
+      - name: Print the pictures
+        if: always()
+        run: |
+          for f in shots/*.png; do n=$(basename "$f"); base64 -w 50000 "$f" | while read -r line; do echo "SHOT $n $line"; done; done

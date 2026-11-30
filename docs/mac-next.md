@@ -6,7 +6,7 @@ clapping, a room murmur), as Opus, AAC and lossless sources. These need your Mac
 1. **Setup.** Double-click `Setup.command`. It should finish with "Done. Live Album is in your Applications folder" and open the app
    with the green record icon in the Dock.
 2. **A real show from a file.** Drop one of your concert videos on the window. On the setlist screen, play
-   every cut with "Listen to the cut". Note any that clip a note or let two songs touch.
+   every cut with "Hear where … ends and … starts". Note any that clip a note or let two songs touch.
 3. **A real show from a link.** Paste a full-concert link from a video site. It should pull the sound, read
    the title into artist and album, and use the description's setlist for titles where there is one.
    (Video sites block the cloud, so this has never run from a link.)
@@ -43,7 +43,7 @@ clapping, a room murmur), as Opus, AAC and lossless sources. These need your Mac
 18. **Details.** If anything fails, the message is one plain sentence; "Details" shows the full log to copy.
 19. **Zoom the strip.** On the setlist, press Zoom in a few times, pinch on the trackpad, swipe sideways, and
     drag the strip: it should follow smoothly and the "Showing" line should say what's on screen. "Zoom here" on
-    a cut should show 4 s either side. Click a spot, Add a cut here, then Listen to the cut.
+    a cut should show 4 s either side. Click a spot, Add a cut here, then Hear where … ends.
 20. **Frame the cover.** On the sleeve, press "Crop and zoom", drag the picture, pinch to zoom, press
     "Whole picture" then zoom out once more: white shows around it. "Use this crop", press it, and check the
     album's `cover.jpg` and the art in Music match the square you framed.
@@ -65,7 +65,7 @@ clapping, a room murmur), as Opus, AAC and lossless sources. These need your Mac
 26. **Undo in the app.** On the setlist screen, join two tracks, then press Command-Z: the join comes back
     apart and the note says "Undid joining…". Shift-Command-Z puts it back. Click into a title, type, press
     Command-Z: only the typing is undone, not the last fix. Edit > Undo and Edit > Redo in the menu bar do the same.
-27. **Talk on a song.** Find a song whose list row says "of talking on the end". Listen to it, then press "Move
+27. **Talk on a song.** Find a song whose list row says "of talking on the end". Press "Hear the talk", then press "Move
     onto" the next song: the talk should now play at the start of that song, shaded on the strip under its green
     bracket. "Its own track" lifts it out as a Speech track.
 28. **Setlist moves along.** Import a setlist, then make a titled track Speech (its type menu, or "Make it Speech"
@@ -73,3 +73,7 @@ clapping, a room murmur), as Opus, AAC and lossless sources. These need your Mac
     Command-Z puts it back. Join two titled songs: the titles after move up.
 29. **Split back and reset.** Join two songs, then press "Split back into 2" on the joined track: the first cut
     comes back. Join a few, press "Reset all cuts": every cut is back as first found; Command-Z undoes the reset.
+30. **The listening box.** Press "Hear where … ends and … starts" under a cut: a box opens showing that stretch, the
+    cut as an ink line with a mango tag, and a green line running across as it plays. Press "1s ▶" in the box: the
+    cut moves, the box redraws and plays again, and the list behind shows the new time. Press Escape or Close: the
+    sound stops. "Hear the talk" should show the talking under a mango band with Move onto and Its own track.

@@ -158,7 +158,7 @@ def plan(frames, duration, settings=None, seams=None):
         gap = b_start - a_end
         if n in segues:
             tracks[-1]["end"] = b_start
-            tracks.append(_track("song", b_start, b_end, "Songs run together here. Listen to the cut."))
+            tracks.append(_track("song", b_start, b_end, "Songs run together here. Hear the cut just above it."))
             tracks[-1]["segue"] = True
             continue
         talk = first_talk(frames, a_end, b_start)
@@ -189,7 +189,7 @@ def plan(frames, duration, settings=None, seams=None):
         t["music_start"], t["music_end"] = edges
     for t in tracks:
         if t["type"] == "song" and t["music_end"] - t["music_start"] < 45:
-            t["check"] = t["check"] or "Short for a song. Listen to check it is one."
+            t["check"] = t["check"] or "Short for a song. Hear it to check it is one."
     return tracks
 
 
