@@ -35,7 +35,13 @@ def analyze(source, meta, work, settings=None, progress=None, should_stop=None, 
         inside = [h for h in hints if start + 30 < h < end - 30]
         return seams.find(listen_path, start, end, min_song, inside)
 
-    tracks = segment.plan(frames, duration, settings, find_seams)
+    def all_seams(start, end):
+        return seams.ranked(listen_path, start, end, min_song)
+
+    typed = meta.get("setlist_songs") or []            # his setlist, typed before it listens
+    settings = {**(settings or {}), "target_songs": len(typed)} if typed else settings
+    said = []
+    tracks = segment.plan(frames, duration, settings, find_seams, all_seams, said)
     cutpoint.place(tracks, listen_path, master, rate, channels)
     placed = setlist.match_titles(tracks, listed)
     joins.mark(tracks, seams_at)
@@ -43,6 +49,7 @@ def analyze(source, meta, work, settings=None, progress=None, should_stop=None, 
         "source": str(source), "info": info, "about": probe.describe(info), "rate": rate, "channels": channels,
         "frames": frames_total, "duration": duration, "peak": top, "master": str(master), "listen": str(listen_path),
         "tracks": tracks, "joins": seams_at, "listener": frames.how, "titles_from_page": placed, "listed": len(listed),
+        "fit_note": " ".join(said),
         "peaks": waveform.peaks(listen_path), "scores": waveform.score_strip(frames),
     }
     name_tracks(tracks, data)

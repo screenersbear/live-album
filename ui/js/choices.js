@@ -20,6 +20,7 @@ function talkChoices() {
     `Level: ${level.options[level.selectedIndex].text.toLowerCase()}`));
   return el("div", { class: "talk-choices" },
     el("p", { class: "caps" }, "Before it listens"),
+    setlistFirst(),
     el("label", { class: "choose-row" }, secs,
       el("span", {}, el("b", {}, "seconds of talking or more gets its own track"),
         el("span", { class: "soft" }, "Shorter talk stays on the end of the song before."))),
@@ -29,5 +30,19 @@ function talkChoices() {
     el("label", { class: "choose-row wide" },
       el("span", {}, el("span", { class: "level-start" }, el("b", {}, "Level"), level),
         el("span", { class: "soft" }, "Once it has listened, the sleeve says whether a boost is advised for this show."))),
-    el("p", { class: "soft hint" }, "Kept for next time. The talk can be changed on the setlist, the level on the sleeve."));
+    el("p", { class: "soft hint" }, "The talk and level are kept for next time; the setlist is for this show only."));
+}
+
+/* His setlist, before it listens: it aims for that many songs and names them in order. The setlist box on the
+   waveform screen stays for later. His words, Nov 30: "adding the set list up to is great also, should be one of
+   the options before it does its work." */
+function setlistFirst() {
+  const text = el("textarea", { class: "field", id: "start-setlist", rows: 4, spellcheck: "false",
+    placeholder: "One song per line, or a setlist.fm link", "aria-label": "Setlist for this show" });
+  text.value = LA.startSetlist || "";
+  text.addEventListener("input", () => { LA.startSetlist = text.value; });
+  return el("label", { class: "setlist-first" },
+    el("span", {}, el("b", {}, "Setlist"), el("span", { class: "soft" }, " (if you have it)")),
+    text,
+    el("span", { class: "soft" }, "It looks for that many songs, then names them in order."));
 }

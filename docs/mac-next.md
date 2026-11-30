@@ -104,3 +104,8 @@ clapping, a room murmur), as Opus, AAC and lossless sources. These need your Mac
     Music should show it once after you add it again.
 39. **Your shows.** Quit the app, open it again and press "Your shows": the show is listed. Open it: the cuts and
     titles are as you left them. Remove an old show: its album stays in your Music folder.
+40. **Setlist first.** Paste a setlist into "Setlist (if you have it)" on the first screen, then start the show.
+    The setlist screen should have that many songs, named in order, with a line saying anything it joined or
+    split to match. A setlist.fm link that can't be read says so and the show goes on without it.
+41. **Talk over the band.** On a show where the singer chats over the band between songs, that stretch should be
+    talk (on the end of the song before, or its own Speech track), not a song.

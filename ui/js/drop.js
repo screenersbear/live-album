@@ -11,8 +11,9 @@ async function startWith(source, button) {
   const sources = (Array.isArray(source) ? source : [source]).map((x) => (x || "").trim()).filter(Boolean);
   if (!sources.length) { stamp("Paste a link or pick a file first.", true); return; }
   const said = sources.length > 1 ? `Got it. Joining ${sources.length} parts.` : "Got it. Starting.";
-  const out = await act(button, () => api("/api/start", { sources }), said);
-  if (out) { LA.draft = {}; LA.parts = []; render(out); }
+  const setlist = (LA.startSetlist || "").trim();
+  const out = await act(button, () => api("/api/start", { sources, setlist }), said);
+  if (out) { LA.draft = {}; LA.parts = []; LA.startSetlist = ""; render(out); }
 }
 
 /* Several links or files can be one show: a concert split across a few videos, joined in this order. */

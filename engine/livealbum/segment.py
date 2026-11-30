@@ -12,6 +12,9 @@ Rules (his words: cuts always accurate, never blend songs; banter or long non-mu
 """
 import numpy as np
 
+from . import fit
+
+TALK_OVER = 0.5        # a stretch of "music" where someone talks and nobody sings at least half the time
 DEFAULTS = {"min_song": 20.0, "banter_min": 20.0, "talk_min": 60.0, "break_min": 2.0}
 
 
@@ -131,21 +134,37 @@ def crowd_fades(frames, a_end, b_start):
     return None
 
 
-def plan(frames, duration, settings=None, seams=None):
+def plan(frames, duration, settings=None, seams=None, ranked=None, said=None):
     """The first draft of the tracks, as rough times. cutpoint.py places each cut exactly afterwards.
-    `seams(start, end)` may return times inside one stretch of music where a new song begins (a segue)."""
+    `seams(start, end)` may return times inside one stretch of music where a new song begins (a segue).
+    With `target_songs` in settings (his setlist, typed before it listens), the count is fitted to it, using
+    `ranked(start, end)` for places a long song could split. What that did, in plain words, goes into `said`."""
     settings = {**DEFAULTS, **(settings or {})}
     runs = music_runs(frames, settings)
     if not runs:
         return [_track("other", 0.0, duration, "No music found")]
-    songs, segues = [], set()
+    found, segue_next = [], False
     for run in runs:
         start, end = music_edges(frames, run)
         for t in (seams(start, end) if seams else []):
-            songs.append((start, t))
-            segues.add(len(songs))
-            start = t
-        songs.append((start, end))
+            found.append({"start": start, "end": t, "segue": segue_next, "check": ""})
+            segue_next, start = True, t
+        found.append({"start": start, "end": end, "segue": segue_next, "check": ""})
+        segue_next = False
+    talked = [s for s in found if fit.talk_share(frames, s["start"], s["end"]) >= TALK_OVER
+              and s["end"] - s["start"] < 150 and len(found) > 1]
+    if talked and getattr(frames, "singing", None) is not None:    # only the sound model hears singing apart
+        found = [s for s in found if s not in talked]
+        if said is not None:
+            said.append(f"{len(talked)} stretch{'es' if len(talked) > 1 else ''} of talking over the band "
+                        f"{'are' if len(talked) > 1 else 'is'} taken as talk, not a song.")
+    if settings.get("target_songs"):
+        found, words = fit.to_count(found, int(settings["target_songs"]), frames, ranked)
+        if words and said is not None:
+            said.append(words)
+    songs = [(s["start"], s["end"]) for s in found]
+    segues = {n for n, s in enumerate(found) if s["segue"]}
+    checks = [s["check"] for s in found]
     tracks = []
     # Before the first song.
     lead = songs[0][0]
@@ -158,7 +177,7 @@ def plan(frames, duration, settings=None, seams=None):
         gap = b_start - a_end
         if n in segues:
             tracks[-1]["end"] = b_start
-            tracks.append(_track("song", b_start, b_end, "Songs run together here. Hear the cut just above it."))
+            tracks.append(_track("song", b_start, b_end, checks[n] or "Songs run together here. Hear the cut just above it."))
             tracks[-1]["segue"] = True
             continue
         talk = first_talk(frames, a_end, b_start)
@@ -185,8 +204,9 @@ def plan(frames, duration, settings=None, seams=None):
         tracks.append(_track("banter", talk, duration, label="Outro"))
     elif talk is not None:
         tracks[-1]["tail_talk"] = [talk, last_talk(frames, songs[-1][1], duration) or duration]
-    for t, edges in zip([t for t in tracks if t["type"] == "song"], songs):
+    for t, edges, check in zip([t for t in tracks if t["type"] == "song"], songs, checks):
         t["music_start"], t["music_end"] = edges
+        t["check"] = t["check"] or check
     for t in tracks:
         if t["type"] == "song" and t["music_end"] - t["music_start"] < 45:
             t["check"] = t["check"] or "Short for a song. Hear it to check it is one."

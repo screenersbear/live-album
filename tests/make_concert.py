@@ -7,6 +7,7 @@ that run straight into each other. A crowd murmur sits under everything, like a 
     python3 tests/make_concert.py OUT_FOLDER          -> concert files + truth.json
 """
 import json
+import shutil
 import subprocess
 import sys
 import urllib.request
@@ -22,6 +23,7 @@ SONGS = ["Kevin_MacLeod_-_Vibe_Ace.hq.ogg", "Karissa_Hobbs_-_Lets_Go_Fishin.hq.o
          "admiralbob77_-_Choice_-_Drum-bass.hq.ogg", "442789__lena-orsa__happy-music-pistachio-ice-cream-ragtime.hq.ogg",
          "Hungarian_Dance_number_5_-_Allegro_in_F_sharp_minor_(string_orchestra).hq.ogg",
          "Kevin_MacLeod_-_P_I_Tchaikovsky_Dance_of_the_Sugar_Plum_Fairy.hq.ogg"]
+TITLES = ["Vibe Ace", "Let's Go Fishin", "Choice", "Pistachio Ice Cream", "Hungarian Dance", "Sugar Plum Fairy"]
 TALK = ["5703-47212-0000.hq.ogg", "3436-172162-0000.hq.ogg", "198-209-0000.hq.ogg"]
 CLAPS = ["1-104089-A-22.wav", "1-104089-B-22.wav", "1-105224-A-22.wav", "1-110537-A-22.wav", "1-115920-A-22.wav", "1-115920-B-22.wav", "1-115921-A-22.wav", "1-94036-A-22.wav", "2-25292-A-22.wav", "2-25293-A-22.wav", "2-57733-A-22.wav", "2-60900-A-22.wav"]
 
@@ -88,6 +90,18 @@ def talk(seconds, rng):
     return level(out, -21)
 
 
+def say(text, rng):
+    """Words spoken on stage. With espeak-ng (free, on the test machines) they are the real words, so the
+    transcript can be tested; without it, a reading of the same length stands in."""
+    if shutil.which("espeak-ng"):
+        raw = subprocess.run(["espeak-ng", "-s", "150", "--stdout", text], capture_output=True, check=True).stdout
+        x = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", "-", "-ac", "2", "-ar", str(RATE), "-f", "f32le", "-"],
+                           input=raw, capture_output=True, check=True).stdout
+        x = np.frombuffer(x, dtype="<f4").reshape(-1, 2).astype(np.float64)
+        return level(np.concatenate([x, np.zeros((int(RATE * 0.6), 2))]), -21)
+    return talk(0.42 * len(text.split()) + 0.6, rng)
+
+
 def murmur(n, rng):
     """A quiet room: filtered noise that drifts, standing in for a crowd between songs."""
     noise = rng.standard_normal((n, 2))
@@ -107,6 +121,13 @@ LAYOUTS = {
     "festival": [("talk", 14), ("song", 2, "clap_in"), ("clap", 2), ("song", 0), ("clap", 4), ("talk", 30),
                  ("song", 5, "talk_out"), ("clap", 3), ("song", 1), ("segue", 0), ("song", 3), ("clap", 20),
                  ("song", 4), ("clap", 8)],
+    # A harder night: a song with a dead-quiet breakdown in the middle, a thank-you and a spoken intro between
+    # songs, and the singer talking over the band noodling (talk, not a song).
+    "hard": [("crowd", 6), ("song", 0), ("clap", 6), ("say", "Thank you so much, you are amazing tonight."),
+             ("clap", 2), ("say", "This next one is called Let's Go Fishin."), ("song", 1, "breakdown"), ("clap", 7),
+             ("tuning", 24, 4), ("say", "Thanks everybody. Here is one called Pistachio Ice Cream."),
+             ("song", 3), ("clap", 5), ("crowd", 6), ("song", 5), ("clap", 6),
+             ("say", "This last one is Hungarian Dance."), ("song", 4), ("clap", 10)],
 }
 
 
@@ -115,10 +136,14 @@ def build(out_dir, seed=7, layout="club"):
     fetch()
     rng = np.random.default_rng(seed)
     plan = LAYOUTS[layout]
-    pieces, truth, pos = [], [], 0
+    pieces, truth, parts, pos = [], [], [], 0
     for kind, value, *extra in plan:
+        text = ""
         if kind == "song":
             x = level(load(SONGS[value]), -16)
+            if "breakdown" in extra:    # the band stops dead for 3.5 s in the middle, then comes back
+                mid = len(x) // 2
+                x = np.concatenate([x[:mid], np.zeros((int(RATE * 3.5), 2)), x[mid:]])
             first, last = audible(x)
             if "clap_in" in extra:      # the crowd still cheering as the song starts
                 over = applause(4, rng, db=-22)
@@ -130,6 +155,7 @@ def build(out_dir, seed=7, layout="club"):
                 start = max(0, last - len(words) + RATE)
                 x[start:start + len(words)] += words[: len(x) - start]
             truth.append({"start": pos / RATE, "end": (pos + len(x)) / RATE, "name": SONGS[value].split(".")[0],
+                          "title": TITLES[value],
                           "sound_start": (pos + first) / RATE, "sound_end": (pos + last) / RATE})
         elif kind == "segue":
             continue
@@ -137,9 +163,16 @@ def build(out_dir, seed=7, layout="club"):
             x = applause(value, rng)
         elif kind == "talk":
             x = talk(value, rng)
+        elif kind == "say":
+            x, text = say(value, rng), value
+        elif kind == "tuning":          # talking over the band noodling quietly underneath
+            words = talk(value, rng)
+            under = level(load(SONGS[extra[0]], value)[:len(words)], -31)
+            x = words + under[:len(words)]
         else:
             x = applause(value, rng, db=-30)
         pieces.append(x)
+        parts.append({"kind": kind, "start": pos / RATE, "end": (pos + len(x)) / RATE, "text": text})
         pos += len(x)
     show = np.concatenate(pieces)
     show += murmur(len(show), rng)
@@ -150,7 +183,7 @@ def build(out_dir, seed=7, layout="club"):
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "f32le", "-ar", str(RATE), "-ac", "2", "-i", "-",
                     "-c:a", "pcm_s24le", str(wav)], input=show.tobytes(), check=True)
     segues = sum(1 for kind, *_ in plan if kind == "segue")
-    (out / "truth.json").write_text(json.dumps({"rate": RATE, "songs": truth, "segues": segues}, indent=1))
+    (out / "truth.json").write_text(json.dumps({"rate": RATE, "songs": truth, "segues": segues, "parts": parts}, indent=1))
     return wav, truth
 
 

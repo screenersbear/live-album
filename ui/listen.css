@@ -37,3 +37,7 @@
 .choose-row.wide { grid-template-columns: 1fr; padding-left: 90px; }
 .level-start { display: flex; gap: 12px; align-items: center; }
 .level-start select { border: 0; border-bottom: 1px solid var(--hair); background: transparent; min-height: 32px; cursor: pointer; }
+.setlist-first { display: grid; gap: 6px; margin: 2px 0 16px; font-size: 14px; }
+.setlist-first .soft { font-size: 13px; }
+.setlist-first textarea.field { min-height: 88px; padding: 8px 10px; border: 1.5px solid var(--ink); border-radius: 0;
+  font-size: 14px; line-height: 1.45; resize: vertical; }

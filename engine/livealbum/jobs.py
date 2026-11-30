@@ -41,7 +41,7 @@ MOST_PARTS = 20
 
 
 class Job:
-    def __init__(self, sources, home, brain=None, queue=None, queue_info=None):
+    def __init__(self, sources, home, brain=None, queue=None, queue_info=None, setlist_first=""):
         sources = [sources] if isinstance(sources, str) else list(sources or [])
         sources = [str(s).strip() for s in sources if str(s).strip()]
         self.sources, seen, repeats = [], {}, []
@@ -73,6 +73,7 @@ class Job:
         self.lock = threading.RLock()
         self._measuring = threading.Lock()
         self.restore, self.sleeve, self.last_result, self.replace = None, None, None, True   # projects
+        self.setlist_first = setlist_first or ""   # his setlist, typed before it listens
 
     @classmethod
     def reopen(cls, project_id, home, brain=None):
@@ -152,8 +153,16 @@ class Job:
                 path = parts[0][0]
             self.album = album.guess(self.meta)
             chosen = settings.load()
+            typed = self._typed_setlist()
+            if typed:
+                self.meta = {**self.meta, "setlist_songs": list(typed["songs"])}
             self.data = analyze.analyze(path, self.meta, self.work, chosen, self._report, self.stopped,
                                         self._cool, joined)
+            if typed:                                 # titles in order, as if pasted on the setlist screen
+                reflow.remember_first(self.data)
+                said = setlist_import.apply(self.data, self.album, typed)
+                self.data["setlist_titles"] = list(typed["songs"])
+                self.setlist_note = " ".join(filter(None, [self.data.get("fit_note"), said]))
             if chosen["cut_talk"]:                    # his choice before it listened; the box is still there to untick
                 edits.cut_talk(self.data, True)
             fades.start(self.data, chosen)            # the album fades in and out when it's more than one song
@@ -180,6 +189,18 @@ class Job:
             self._report("stopped")
         except Exception as error:  # shown to him in plain words, full detail kept in the log
             self._fail(error)
+
+    def _typed_setlist(self):
+        """His setlist from before it listened, read as the setlist box reads it. If it can't be read, the show
+        goes on without it and says why."""
+        if not self.setlist_first or self.restore:
+            return None
+        self._report("read", None)
+        try:
+            return setlist_import.read(self.setlist_first)
+        except Exception as error:   # a bad paste or setlist.fm out of reach never stops the show
+            self.note = " ".join(filter(None, [self.note, f"The setlist couldn't be used: {words_for(error, 'read')}"]))
+            return None
 
     def _read_playlist(self):
         """A playlist link waits for his answer: one album from all of it (the default), or one per video."""

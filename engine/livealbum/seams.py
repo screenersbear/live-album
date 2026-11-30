@@ -45,6 +45,30 @@ def novelty(feats, width=KERNEL):
     return out
 
 
+def ranked(listen_path, start, end, min_song=20.0):
+    """Every place inside [start, end] that could be where a new song begins, strongest first: [(time, strength)].
+    Strength is how far the change stands above the music's own changes. Used to reach his setlist's count."""
+    if end - start < 2 * max(min_song, 30.0):
+        return []
+    samples = wav_samples(listen_path)
+    feats = features(samples, start, end)
+    if len(feats) < 4 * KERNEL:
+        return []
+    score = novelty(feats)
+    inner = score[KERNEL:-KERNEL]
+    if not len(inner) or inner.max() <= 0:
+        return []
+    ratio = score / (np.median(inner) + 1e-6)
+    guard = int(max(min_song, 30.0) / FRAME)
+    picks = []
+    for i in np.argsort(-score):
+        if i < guard or len(score) - i < guard or ratio[i] < 1.15:
+            continue
+        if all(abs(i - j) >= guard for j, _ in picks):
+            picks.append((int(i), float(ratio[i])))
+    return [(float(start + i * FRAME), strength) for i, strength in picks]
+
+
 def find(listen_path, start, end, min_song=20.0, hints=()):
     """Times (seconds) inside [start, end] where a new song likely begins. `hints` are listed song times."""
     if end - start < 2 * max(min_song, 30.0):

@@ -37,9 +37,10 @@ def wav_samples(path):
 class Frames:
     """Scores per 0.48 s step. Each array has one value per step."""
 
-    def __init__(self, times, music, speech, crowd, silence, loud, how):
+    def __init__(self, times, music, speech, crowd, silence, loud, how, singing=None):
         self.times, self.music, self.speech, self.crowd = times, music, speech, crowd
         self.silence, self.loud, self.how = silence, loud, how
+        self.singing = singing          # the model's singing score (None from the simple listener)
 
     @property
     def step(self):
@@ -90,6 +91,7 @@ def listen(path, progress=None, should_stop=None, pause=None):
     speech = np.zeros(count)
     crowd = np.zeros(count)
     silence = np.zeros(count)
+    singing = np.zeros(count)
     for i in range(count):
         patch = np.zeros(PATCH, dtype=np.float32)
         chunk = samples[i * HOP:i * HOP + PATCH]
@@ -101,6 +103,7 @@ def listen(path, progress=None, should_stop=None, pause=None):
         speech[i] = s[SPEECH].max()
         crowd[i] = s[CROWD].max()
         silence[i] = s[SILENCE]
+        singing[i] = s[SINGING].max()
         if i % 200 == 0:
             if should_stop and should_stop():
                 raise InterruptedError()
@@ -108,4 +111,4 @@ def listen(path, progress=None, should_stop=None, pause=None):
                 pause()
             if progress:
                 progress(i / count)
-    return Frames(times, music, speech, crowd, silence, loud, "yamnet")
+    return Frames(times, music, speech, crowd, silence, loud, "yamnet", singing)
