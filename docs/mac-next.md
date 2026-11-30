@@ -109,3 +109,6 @@ clapping, a room murmur), as Opus, AAC and lossless sources. These need your Mac
     split to match. A setlist.fm link that can't be read says so and the show goes on without it.
 41. **Talk over the band.** On a show where the singer chats over the band between songs, that stretch should be
     talk (on the end of the song before, or its own Speech track), not a song.
+43. **Learning.** On one show, move three cuts between songs about half a second later. Settings should list
+    "Cuts between songs go 0.5 s later…". The next show's setlist screen says "As you usually fix it: …".
+    "Forget what it learned" empties the list.

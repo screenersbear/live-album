@@ -151,7 +151,7 @@ def plan(frames, duration, settings=None, seams=None, ranked=None, said=None):
             segue_next, start = True, t
         found.append({"start": start, "end": end, "segue": segue_next, "check": ""})
         segue_next = False
-    talked = [s for s in found if fit.talk_share(frames, s["start"], s["end"]) >= TALK_OVER
+    talked = [s for s in found if fit.talk_share(frames, s["start"], s["end"]) >= settings.get("talk_over", TALK_OVER)
               and s["end"] - s["start"] < 150 and len(found) > 1]
     if talked and getattr(frames, "singing", None) is not None:    # only the sound model hears singing apart
         found = [s for s in found if s not in talked]

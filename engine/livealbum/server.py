@@ -16,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 from . import brain as brain_mod
-from . import extract, fetch, jobs, projects, settings, waveform
+from . import extract, fetch, habits, jobs, projects, settings, waveform
 
 UI = os.environ.get("LIVEALBUM_UI") or os.path.join(os.path.dirname(__file__), "..", "..", "ui")
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml",
@@ -139,7 +139,11 @@ def _post(route, body):
     if route == "/api/open":
         return {"ok": _reveal()}
     if route == "/api/settings":
-        return settings.save(body)
+        return {**settings.save(body), "habits": habits.lines()}
+    if route == "/api/habits":                       # "Forget what it learned"
+        if body.get("forget"):
+            habits.forget()
+        return {"habits": habits.lines()}
     if route == "/api/brain":
         brain().set_switch(body.get("kind", ""), bool(body.get("on")))
         return brain().view()
@@ -186,7 +190,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/problem":
             return self._send(200, {"text": STATE["job"].problem() if STATE["job"] else ""})
         if path == "/api/settings":
-            return self._send(200, {**settings.load(), "mac": platform.system() == "Darwin"})
+            return self._send(200, {**settings.load(), "mac": platform.system() == "Darwin", "habits": habits.lines()})
         if path == "/api/brain":
             return self._send(200, brain().view())
         if path == "/api/projects":
