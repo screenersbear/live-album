@@ -63,6 +63,8 @@ ShowPlay.stop = function () {
   ShowPlay.nodes = [];
   ShowPlay.at = null;
   if (at != null && LA.job) LA.playhead = Math.min(at, LA.job.duration);
+  const said = document.getElementById("spot-said");
+  if (said && LA.playhead != null) said.textContent = `Spot: ${clock(LA.playhead, true)}`;
   showButton();
   redrawWave();
 };
@@ -87,6 +89,9 @@ function showButton() {
     b.classList.toggle("pressed", mine);
     const words = b.querySelector(".play-words");
     if (words) words.textContent = mine ? "Stop" : b.dataset.words;
+    const use = b.querySelector("svg use"), want = mine ? "#i-stop" : "#i-play";
+    if (use && use.getAttribute("href") !== want) use.setAttribute("href", want);   // a square while it plays
+    if (b.classList.contains("icon-only")) b.title = mine ? "Stop" : b.dataset.title || b.title;
   });
 }
 

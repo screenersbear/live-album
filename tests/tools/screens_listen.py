@@ -110,7 +110,8 @@ def main(show, out):
             a = row.bounding_box()
             page.screenshot(path=str(out / "50-whole-track-plays.png"), full_page=True,
                             clip={"x": 0, "y": a["y"] + y - 20, "width": 1320, "height": a["height"] + 40})
-            print("TRACK PLAYING AT", page.evaluate("ShowPlay.now()"), "OF", page.evaluate(f"LA.job.tracks[{k}].end"),
+            print("TRACK PLAYING AT", page.evaluate("ShowPlay.now()"), "OF", page.evaluate(f"LA.job.tracks[{k}].end"), "ICON",
+                  row.locator("[data-play^='track:'] use").first.get_attribute("href"),
                   "BUTTON", row.locator("[data-play^='track:'] .play-words").all_text_contents())
             row.locator("[data-play^='track:']").first.click()
             page.wait_for_function("!ShowPlay.playing()")

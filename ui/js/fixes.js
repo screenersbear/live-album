@@ -90,7 +90,7 @@ function playButton(key, words, attrs) {
   const extra = (attrs && attrs.class) || "";
   const mine = ShowPlay.playing() && ShowPlay.key === key;
   return el("button", { type: "button", ...attrs, class: `ring small ${extra}${mine ? " pressed" : ""}`, "data-play": key,
-    "data-words": words }, icon("play", "fill"), words ? el("span", { class: "play-words" }, mine ? "Stop" : words) : null);
+    "data-words": words, "data-title": (attrs && attrs.title) || "" }, icon(mine ? "stop" : "play", "fill"), words ? el("span", { class: "play-words" }, mine ? "Stop" : words) : null);
 }
 
 /* "See in timeline": up to the strip, zoomed to this stretch, with it shaded in mango until the strip is clicked.
