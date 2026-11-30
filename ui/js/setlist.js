@@ -35,7 +35,8 @@ function cutRow(job, i) {
     document.querySelector(".wave")?.scrollIntoView({ block: "center", behavior: "smooth" });
     stamp(`Zoomed in on cut ${i}, 4 s either side`);
   });
-  const join = el("button", { class: "ring small", type: "button", title: "Make these one track" }, icon("join"), "Join");
+  const join = el("button", { class: "ring small", type: "button", title: `Make tracks ${i} and ${i + 1} one track` },
+    icon("join"), `Join ${i} and ${i + 1}`);
   join.addEventListener("click", () => edit(join, { do: "join", index: i }, `Joined tracks ${i} and ${i + 1}`));
   return el("div", { class: "cut" },
     el("span", {}),
@@ -76,63 +77,11 @@ function trackRow(job, i) {
     play,
     el("label", { class: "keep" }, keep, "Keep"));
   if (t.check) row.append(el("p", { class: "look" }, icon("look"), el("span", {}, t.check)));
+  if (t.talky) row.append(talkyLine(job, i));
   if (t.talk_until != null) row.append(talkLine(job, i, "start"));
   if (t.talk_at != null) row.append(talkLine(job, i, "end"));
-  if (t.type !== "song") row.append(attachLine(job, i));
+  row.append(joinLine(job, i));
   return row;
-}
-
-function short(t) {
-  const name = t.title || `track ${t.number}`;
-  return name.length > 22 ? name.slice(0, 21) + "…" : name;
-}
-
-/* Talking that rides on a song: where it is, a listen, and one tap to move it to the neighbouring track
-   or lift it out into its own Speech track. */
-function talkLine(job, i, where) {
-  const t = job.tracks[i];
-  const [from, to] = where === "end" ? [t.talk_at, t.end] : [t.start, t.talk_until];
-  const said = where === "end"
-    ? `${clock(to - from)} of talking on the end, from ${clock(from)}`
-    : `${clock(to - from)} of talking at the start, up to ${clock(to)}`;
-  const hear = el("button", { class: "ring small", type: "button" }, icon("play", "fill"), "Listen");
-  hear.addEventListener("click", () => Player.play(hear, from, Math.min(12, to - from), `Playing the talking on track ${t.number}`));
-  const look = el("button", { class: "ring small icon-only", type: "button", "aria-label": "Show it on the strip", title: "Show it on the strip" }, icon("zoom"));
-  look.addEventListener("click", () => {
-    flash(look); LA.playhead = from; setWaveView(job, from - 3, to - from + 6);
-    document.querySelector(".wave")?.scrollIntoView({ block: "center", behavior: "smooth" });
-    stamp(`Showing the talking on track ${t.number}`);
-  });
-  const other = job.tracks[where === "end" ? i + 1 : i - 1];
-  const buttons = [hear, look];
-  if (other) {
-    const move = el("button", { class: "ring small talk-move", type: "button" },
-      where === "end" ? null : icon("back"), `Move onto ${short(other)}`, where === "end" ? icon("next") : null);
-    move.addEventListener("click", () => edit(move, { do: "move_talk", id: t.id },
-      `Talking moved from track ${t.number} onto ${where === "end" ? "the start" : "the end"} of ${short(other)}`));
-    buttons.push(move);
-  }
-  const split = el("button", { class: "ring small", type: "button" }, icon("cut"), "Its own track");
-  split.addEventListener("click", () => edit(split, { do: "split_talk", id: t.id, where },
-    `The talking is its own Speech track now`));
-  buttons.push(split);
-  return el("div", { class: "talk-line" }, el("span", { class: "talk-said" }, icon("talk"), el("span", {}, said)),
-    el("div", { class: "btn-row" }, buttons));
-}
-
-/* A track that isn't a song can go onto the track before it or the one after: that track keeps its name. */
-function attachLine(job, i) {
-  const t = job.tracks[i], before = job.tracks[i - 1], after = job.tracks[i + 1];
-  const button = (other, onto) => {
-    const b = el("button", { class: "ring small", type: "button" },
-      onto === "before" ? icon("back") : null, `Join onto ${short(other)}`, onto === "after" ? icon("next") : null);
-    b.addEventListener("click", () => edit(b, { do: "attach", id: t.id, onto },
-      `Track ${t.number} joined onto ${onto === "before" ? "the end" : "the start"} of ${short(other)}`));
-    return b;
-  };
-  return el("div", { class: "talk-line attach" },
-    el("span", { class: "talk-said soft" }, "Belongs with a song?"),
-    el("div", { class: "btn-row" }, before ? button(before, "before") : null, after ? button(after, "after") : null));
 }
 
 /* Undo and redo: every fix on this screen can be taken back, with the buttons or Command-Z and Shift-Command-Z. */
@@ -159,7 +108,10 @@ function undoPart(job) {
     title: job.redo ? `Redo ${job.redo} (⇧⌘Z)` : "Nothing to redo" }, icon("redo"), "Redo");
   redo.addEventListener("click", () => stepBack(true, redo));
   const said = job.undo_note || (job.undo ? `Undo takes back ${job.undo}.` : "Every fix here can be undone, with this button or ⌘Z.");
-  return el("div", { class: "btn-row undo-row" }, undo, redo, el("span", { class: "soft", id: "undo-said" }, said));
+  const reset = el("button", { class: "ring small", type: "button", id: "reset-cuts",
+    title: "Put every cut back where it was first found. Undo takes it back." }, icon("cut"), "Reset all cuts");
+  reset.addEventListener("click", () => edit(reset, { do: "reset" }, "Every cut is back where it was first found. Undo takes it back."));
+  return el("div", { class: "btn-row undo-row" }, undo, redo, reset, el("span", { class: "soft", id: "undo-said" }, said));
 }
 
 document.addEventListener("keydown", (e) => {

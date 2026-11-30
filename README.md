@@ -28,8 +28,15 @@ Speech track is left off the album. Untick it and everything goes back. Talking 
 
 **Joining, and talk that rides on a song.** Join on a cut makes the two tracks either side one track; when one of
 them is a song and the other isn't, the song keeps its name and the speech or applause rides on it. A track that
-isn't a song also has "Join onto" buttons for the track before and the track after, so talk that introduces the
-next song can go onto that song. Talk riding on a song shows in mango under a green bracket on the strip, and in
+has buttons for the track before and the track after that name it ("Join onto 4. Night Drive", or "Add 5. Speech 2
+to this" on a song), so talk that introduces the next song can go onto that song. A track made by joining has
+"Split back into 2" (or 3…) to put back the cuts first found inside it, and "Reset all cuts" beside Undo puts every
+cut back as first found, keeping titles you typed and types you chose.
+
+**The setlist moves along.** Once a setlist is in, the songs keep its titles in order whatever you fix: make a
+titled track Speech and its title goes to the next song; join two songs and the titles after move up. A title you
+typed stays where you put it. A track called a song that is mostly talking (talk over a band tuning or vamping can
+sound like music) says "Sounds more like talking", with Listen and Make it Speech. Talk riding on a song shows in mango under a green bracket on the strip, and in
 the list ("0:40 of talking on the end, from 4:12") with Listen, Move onto the next track and Its own track.
 
 **Undo.** Every fix on the setlist screen (cuts, joins, types, titles, Keep, the setlist, Cut out the talking) can

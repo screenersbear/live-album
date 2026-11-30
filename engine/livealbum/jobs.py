@@ -14,7 +14,7 @@ import traceback
 from pathlib import Path
 
 from .problems import Plain, words_for
-from . import setlist_import
+from . import reflow, setlist_import
 from . import album, analyze, cover, edits, export, fetch, joins, level, probe, quality, settings, setlist, tags, thermal, verify
 
 STAGE_WORDS = {
@@ -217,8 +217,9 @@ class Job:
             raise ValueError("The setlist isn't ready yet.")
         with self.lock:
             what = change.get("do")
+            reflow.remember_first(self.data)
             words = self._words(change)
-            before = self._snapshot()
+            before, songs = self._snapshot(), reflow.song_ids(self.data)
             if what == "move":
                 edits.move_cut(self.data, int(change["index"]), float(change["seconds"]), self.brain)
             elif what == "add":
@@ -239,9 +240,15 @@ class Job:
                 edits.set_keep(self.data, change["id"], change.get("keep", True))
             elif what == "talk":
                 edits.cut_talk(self.data, bool(change.get("on")), self.brain)
+            elif what == "split_back":
+                reflow.split_back(self.data, change["id"])
+            elif what == "reset":
+                reflow.reset_all(self.data)
             else:
                 raise ValueError("Unknown change.")
             edits.tidy(self.data)
+            if reflow.song_ids(self.data) != songs or what in ("split_back", "reset"):
+                self.setlist_note = reflow.place_titles(self.data) or self.setlist_note   # titles move along
             self._done(before, words)
 
     # Undo and redo ---------------------------------------------------------
@@ -249,12 +256,14 @@ class Job:
 
     def _snapshot(self):
         return copy.deepcopy({"tracks": self.data["tracks"], "cut_talk": self.data.get("cut_talk", False),
-                              "album": self.album, "setlist_note": self.setlist_note})
+                              "album": self.album, "setlist_note": self.setlist_note,
+                              "setlist_titles": self.data.get("setlist_titles")})
 
     def _restore(self, snap):
         snap = copy.deepcopy(snap)
         self.data["tracks"], self.data["cut_talk"] = snap["tracks"], snap["cut_talk"]
         self.album, self.setlist_note = snap["album"], snap["setlist_note"]
+        self.data["setlist_titles"] = snap.get("setlist_titles")
 
     def _done(self, before, words):
         if self._snapshot() == before:
@@ -292,6 +301,10 @@ class Job:
             return f"the Keep tick on {n}"
         if what == "talk":
             return "Cut out the talking"
+        if what == "split_back":
+            return f"splitting {n} back"
+        if what == "reset":
+            return "resetting the cuts"
         return "the last fix"
 
     def step_back(self, forward=False):
@@ -319,8 +332,10 @@ class Job:
             raise ValueError("The setlist isn't ready yet.")
         imported = setlist_import.read(text)
         with self.lock:
+            reflow.remember_first(self.data)
             before = self._snapshot()
             self.setlist_note = setlist_import.apply(self.data, self.album, imported)
+            self.data["setlist_titles"] = list(imported["songs"])
             self._done(before, "the setlist")
         if self.brain:
             self.brain.record("setlist", "import", "setlist.fm" if setlist_import.is_setlistfm(text) else "text")
@@ -446,6 +461,8 @@ class Job:
                "covers": [{"id": c["id"], "from": c["from"], "crop": c.get("crop")} for c in self.covers], "cover": self.cover_pick}
         if self.data:
             d = self.data
+            if self.stage == "setlist":
+                reflow.remember_first(d)
             out.update({"about": d["about"], "duration": d["duration"], "listener": d["listener"],
                         "titles_from_page": d["titles_from_page"], "listed": d["listed"], "peaks": d["peaks"],
                         "scores": d["scores"], "suggested": self.suggested, "mp3_choices": quality.MP3_CHOICES,
@@ -454,7 +471,7 @@ class Job:
                                              if edits.talk_end(t) is not None or edits.talk_start(t) is not None),
                         "undo": self.undo[-1][1] if self.undo else "", "redo": self.redo[-1][1] if self.redo else "",
                         "undo_note": self.undo_note,
-                        "tracks": [_public(t) for t in d["tracks"]]})
+                        "tracks": [_public(t, d) for t in d["tracks"]]})
         return out
 
 
@@ -503,11 +520,13 @@ def _video_pieces(parts, infos, joins_at, total):
     return pieces
 
 
-def _public(t):
+def _public(t, data=None):
     keys = ("id", "number", "type", "start", "end", "title", "title_from", "check", "keep", "segue", "label",
             "join_at", "talk_split")
     out = {k: t.get(k) for k in keys}
     out["talk_at"], out["talk_until"] = edits.talk_end(t), edits.talk_start(t)    # talking riding on a song
+    out["first_parts"] = len(reflow.first_parts(data, t)) if data else 0           # can be split back into
+    out["talky"] = bool(data) and reflow.sounds_like_talk(data, t)                  # a "song" that's mostly talk
     return out
 
 
