@@ -124,6 +124,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc func openSettings() { web.evaluateJavaScript("window.liveAlbumMenu('settings')") }
     @objc func openBrain() { web.evaluateJavaScript("window.liveAlbumMenu('brain')") }
+    // Undo and Redo go to the page: inside a text box it undoes the typing, elsewhere the last fix to the setlist.
+    @objc func undoEdit() { web.evaluateJavaScript("window.liveAlbumMenu('undo')") }
+    @objc func redoEdit() { web.evaluateJavaScript("window.liveAlbumMenu('redo')") }
 
     func makeMenu() {
         let main = NSMenu()
@@ -142,7 +145,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let editItem = NSMenuItem()
         main.addItem(editItem)
         let edit = NSMenu(title: "Edit")
-        edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        let undo = NSMenuItem(title: "Undo", action: #selector(undoEdit), keyEquivalent: "z")
+        undo.target = self
+        edit.addItem(undo)
+        let redo = NSMenuItem(title: "Redo", action: #selector(redoEdit), keyEquivalent: "z")
+        redo.keyEquivalentModifierMask = [.command, .shift]
+        redo.target = self
+        edit.addItem(redo)
         edit.addItem(.separator())
         edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
         edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")

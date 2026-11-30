@@ -101,6 +101,9 @@ def _post(route, body):
     if route == "/api/edit":
         job().edit(body)
         return job().view()
+    if route == "/api/undo":
+        job().step_back(forward=bool(body.get("redo")))
+        return job().view()
     if route == "/api/setlist":
         job().import_setlist(body.get("text", ""))
         return job().view()

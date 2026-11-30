@@ -87,8 +87,8 @@ def test_a_part_he_calls_a_song_gets_a_setlist_title_even_if_quiet():
 def test_default_names_stay_in_order_after_a_join():
     data = _night()
     data["master"], data["rate"], data["channels"] = None, 48000, 2
-    edits.join(data, 2)                           # Song 2 onto Speech 1
-    assert [t["title"] for t in data["tracks"]][:4] == ["Song 1", "Speech 1", "Song 2", "Audience 1"]
+    edits.join(data, 2)                           # Speech 1 and Song 2: the song stays, the speech rides on it
+    assert [t["title"] for t in data["tracks"]][:4] == ["Song 1", "Song 2", "Song 3", "Audience 1"]
 
 
 def test_lines_that_are_not_songs_are_left_out_of_a_paste():

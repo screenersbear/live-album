@@ -4,6 +4,7 @@ Stages: read (a link: is it a playlist?) → choose (a playlist: one album or on
 fetch (links) → join (several parts) or copy (one) → listen → cuts → covers → setlist (waits for him) →
 press → tags → check → done.
 """
+import copy
 import json
 import shutil
 import sys
@@ -63,6 +64,7 @@ class Job:
         self.brain = brain
         self.stage, self.fraction, self.message = "fetch", None, ""
         self.setlist_note = ""
+        self.undo, self.redo, self.undo_note = [], [], ""   # every fix on the setlist screen can be taken back
         self.note = " ".join(f"Part {n} was the same video as part {m}, so it was left out." for n, m in repeats)
         self.data, self.meta, self.album, self.covers = None, {}, {}, []
         self.suggested, self.result = None, None
@@ -215,12 +217,20 @@ class Job:
             raise ValueError("The setlist isn't ready yet.")
         with self.lock:
             what = change.get("do")
+            words = self._words(change)
+            before = self._snapshot()
             if what == "move":
                 edits.move_cut(self.data, int(change["index"]), float(change["seconds"]), self.brain)
             elif what == "add":
                 edits.add_cut(self.data, float(change["seconds"]), self.brain)
             elif what == "join":
                 edits.join(self.data, int(change["index"]), self.brain)
+            elif what == "attach":
+                edits.attach(self.data, change["id"], change.get("onto", "before"), self.brain)
+            elif what == "move_talk":
+                edits.move_talk(self.data, change["id"], self.brain)
+            elif what == "split_talk":
+                edits.split_talk(self.data, change["id"], change.get("where", "end"), self.brain)
             elif what == "type":
                 edits.set_type(self.data, change["id"], change["type"], change.get("label", ""), self.brain)
             elif what == "title":
@@ -231,6 +241,72 @@ class Job:
                 edits.cut_talk(self.data, bool(change.get("on")), self.brain)
             else:
                 raise ValueError("Unknown change.")
+            edits.tidy(self.data)
+            self._done(before, words)
+
+    # Undo and redo ---------------------------------------------------------
+    UNDO_MOST = 200
+
+    def _snapshot(self):
+        return copy.deepcopy({"tracks": self.data["tracks"], "cut_talk": self.data.get("cut_talk", False),
+                              "album": self.album, "setlist_note": self.setlist_note})
+
+    def _restore(self, snap):
+        snap = copy.deepcopy(snap)
+        self.data["tracks"], self.data["cut_talk"] = snap["tracks"], snap["cut_talk"]
+        self.album, self.setlist_note = snap["album"], snap["setlist_note"]
+
+    def _done(self, before, words):
+        if self._snapshot() == before:
+            return                                   # nothing changed (a title typed the same, say)
+        self.undo.append((before, words))
+        del self.undo[:-self.UNDO_MOST]
+        self.redo.clear()
+        self.undo_note = ""
+
+    def _words(self, change):
+        """What a fix was, in a few words, for the Undo button and its note."""
+        tracks = self.data["tracks"] if self.data else []
+        by_id = {t["id"]: t for t in tracks}
+        t = by_id.get(change.get("id"))
+        n = f"track {t['number']}" if t else "a track"
+        what = change.get("do")
+        if what == "move":
+            return f"moving cut {change.get('index')}"
+        if what == "add":
+            return "the new cut"
+        if what == "join":
+            i = int(change.get("index", 0))
+            return f"joining tracks {i} and {i + 1}"
+        if what == "attach":
+            return f"joining {n} onto the track {'before' if change.get('onto') != 'after' else 'after'}"
+        if what == "move_talk":
+            return f"moving the talking on {n}"
+        if what == "split_talk":
+            return f"lifting the talking out of {n}"
+        if what == "type":
+            return f"the type of {n}"
+        if what == "title":
+            return f"the title of {n}"
+        if what == "keep":
+            return f"the Keep tick on {n}"
+        if what == "talk":
+            return "Cut out the talking"
+        return "the last fix"
+
+    def step_back(self, forward=False):
+        """Undo (or redo, `forward`) the last fix on the setlist screen."""
+        if self.stage != "setlist":
+            raise ValueError("The setlist isn't ready yet.")
+        with self.lock:
+            take, give = (self.redo, self.undo) if forward else (self.undo, self.redo)
+            if not take:
+                raise ValueError("Nothing to redo." if forward else "Nothing to undo.")
+            snap, words = take.pop()
+            give.append((self._snapshot(), words))
+            self._restore(snap)
+            self.undo_note = f"{'Redid' if forward else 'Undid'} {words}."
+            return words
 
     def problem(self):
         """The full detail of a failure, for the Details button (and to send on when asking for help)."""
@@ -243,7 +319,9 @@ class Job:
             raise ValueError("The setlist isn't ready yet.")
         imported = setlist_import.read(text)
         with self.lock:
+            before = self._snapshot()
             self.setlist_note = setlist_import.apply(self.data, self.album, imported)
+            self._done(before, "the setlist")
         if self.brain:
             self.brain.record("setlist", "import", "setlist.fm" if setlist_import.is_setlistfm(text) else "text")
 
@@ -372,8 +450,10 @@ class Job:
                         "titles_from_page": d["titles_from_page"], "listed": d["listed"], "peaks": d["peaks"],
                         "scores": d["scores"], "suggested": self.suggested, "mp3_choices": quality.MP3_CHOICES,
                         "genres": tags.GENRES, "cut_talk": bool(d.get("cut_talk")),
-                        "talk_in_songs": sum(1 for t in d["tracks"] if t["type"] == "song" and t.get("talk_at") is not None
-                                             and t["start"] + 1.0 < t["talk_at"] < t["end"] - 0.5),
+                        "talk_in_songs": sum(1 for t in d["tracks"]
+                                             if edits.talk_end(t) is not None or edits.talk_start(t) is not None),
+                        "undo": self.undo[-1][1] if self.undo else "", "redo": self.redo[-1][1] if self.redo else "",
+                        "undo_note": self.undo_note,
                         "tracks": [_public(t) for t in d["tracks"]]})
         return out
 
@@ -426,7 +506,9 @@ def _video_pieces(parts, infos, joins_at, total):
 def _public(t):
     keys = ("id", "number", "type", "start", "end", "title", "title_from", "check", "keep", "segue", "label",
             "join_at", "talk_split")
-    return {k: t.get(k) for k in keys}
+    out = {k: t.get(k) for k in keys}
+    out["talk_at"], out["talk_until"] = edits.talk_end(t), edits.talk_start(t)    # talking riding on a song
+    return out
 
 
 def _merge_formats(suggested, asked):

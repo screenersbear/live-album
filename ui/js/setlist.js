@@ -76,8 +76,100 @@ function trackRow(job, i) {
     play,
     el("label", { class: "keep" }, keep, "Keep"));
   if (t.check) row.append(el("p", { class: "look" }, icon("look"), el("span", {}, t.check)));
+  if (t.talk_until != null) row.append(talkLine(job, i, "start"));
+  if (t.talk_at != null) row.append(talkLine(job, i, "end"));
+  if (t.type !== "song") row.append(attachLine(job, i));
   return row;
 }
+
+function short(t) {
+  const name = t.title || `track ${t.number}`;
+  return name.length > 22 ? name.slice(0, 21) + "…" : name;
+}
+
+/* Talking that rides on a song: where it is, a listen, and one tap to move it to the neighbouring track
+   or lift it out into its own Speech track. */
+function talkLine(job, i, where) {
+  const t = job.tracks[i];
+  const [from, to] = where === "end" ? [t.talk_at, t.end] : [t.start, t.talk_until];
+  const said = where === "end"
+    ? `${clock(to - from)} of talking on the end, from ${clock(from)}`
+    : `${clock(to - from)} of talking at the start, up to ${clock(to)}`;
+  const hear = el("button", { class: "ring small", type: "button" }, icon("play", "fill"), "Listen");
+  hear.addEventListener("click", () => Player.play(hear, from, Math.min(12, to - from), `Playing the talking on track ${t.number}`));
+  const look = el("button", { class: "ring small icon-only", type: "button", "aria-label": "Show it on the strip", title: "Show it on the strip" }, icon("zoom"));
+  look.addEventListener("click", () => {
+    flash(look); LA.playhead = from; setWaveView(job, from - 3, to - from + 6);
+    document.querySelector(".wave")?.scrollIntoView({ block: "center", behavior: "smooth" });
+    stamp(`Showing the talking on track ${t.number}`);
+  });
+  const other = job.tracks[where === "end" ? i + 1 : i - 1];
+  const buttons = [hear, look];
+  if (other) {
+    const move = el("button", { class: "ring small talk-move", type: "button" },
+      where === "end" ? null : icon("back"), `Move onto ${short(other)}`, where === "end" ? icon("next") : null);
+    move.addEventListener("click", () => edit(move, { do: "move_talk", id: t.id },
+      `Talking moved from track ${t.number} onto ${where === "end" ? "the start" : "the end"} of ${short(other)}`));
+    buttons.push(move);
+  }
+  const split = el("button", { class: "ring small", type: "button" }, icon("cut"), "Its own track");
+  split.addEventListener("click", () => edit(split, { do: "split_talk", id: t.id, where },
+    `The talking is its own Speech track now`));
+  buttons.push(split);
+  return el("div", { class: "talk-line" }, el("span", { class: "talk-said" }, icon("talk"), el("span", {}, said)),
+    el("div", { class: "btn-row" }, buttons));
+}
+
+/* A track that isn't a song can go onto the track before it or the one after: that track keeps its name. */
+function attachLine(job, i) {
+  const t = job.tracks[i], before = job.tracks[i - 1], after = job.tracks[i + 1];
+  const button = (other, onto) => {
+    const b = el("button", { class: "ring small", type: "button" },
+      onto === "before" ? icon("back") : null, `Join onto ${short(other)}`, onto === "after" ? icon("next") : null);
+    b.addEventListener("click", () => edit(b, { do: "attach", id: t.id, onto },
+      `Track ${t.number} joined onto ${onto === "before" ? "the end" : "the start"} of ${short(other)}`));
+    return b;
+  };
+  return el("div", { class: "talk-line attach" },
+    el("span", { class: "talk-said soft" }, "Belongs with a song?"),
+    el("div", { class: "btn-row" }, before ? button(before, "before") : null, after ? button(after, "after") : null));
+}
+
+/* Undo and redo: every fix on this screen can be taken back, with the buttons or Command-Z and Shift-Command-Z. */
+let lastStep = 0;
+async function stepBack(redo, button) {
+  const job = LA.job;
+  if (!job || LA.screen !== "setlist" || LA.view === "sleeve") return;
+  if (Date.now() - lastStep < 300) return;        // the key and the Mac's Edit menu can both answer one press
+  lastStep = Date.now();
+  if (!(redo ? job.redo : job.undo)) { flash(button); stamp(redo ? "Nothing to redo." : "Nothing to undo.", true); return; }
+  const out = await act(button, () => api("/api/undo", { redo: !!redo }), (o) => o.undo_note);
+  if (!out) return;
+  if (LA.draft && LA.draft.album && /setlist/.test(out.undo_note)) {     // the setlist's details go back too
+    for (const k of ["artist", "album_artist", "album", "venue", "date"]) LA.draft.album[k] = out.album[k] || "";
+  }
+  const y = window.scrollY; render(out); window.scrollTo(0, y);
+}
+
+function undoPart(job) {
+  const undo = el("button", { class: "ring small", type: "button", id: "undo", disabled: !job.undo,
+    title: job.undo ? `Undo ${job.undo} (⌘Z)` : "Nothing to undo yet" }, icon("undo"), "Undo");
+  undo.addEventListener("click", () => stepBack(false, undo));
+  const redo = el("button", { class: "ring small", type: "button", id: "redo", disabled: !job.redo,
+    title: job.redo ? `Redo ${job.redo} (⇧⌘Z)` : "Nothing to redo" }, icon("redo"), "Redo");
+  redo.addEventListener("click", () => stepBack(true, redo));
+  const said = job.undo_note || (job.undo ? `Undo takes back ${job.undo}.` : "Every fix here can be undone, with this button or ⌘Z.");
+  return el("div", { class: "btn-row undo-row" }, undo, redo, el("span", { class: "soft", id: "undo-said" }, said));
+}
+
+document.addEventListener("keydown", (e) => {
+  if (!(e.metaKey || e.ctrlKey) || e.altKey || (e.key || "").toLowerCase() !== "z") return;
+  if (LA.screen !== "setlist" || LA.view === "sleeve") return;
+  const t = e.target;
+  if (t && (t.tagName === "TEXTAREA" || t.isContentEditable || (t.tagName === "INPUT" && !/checkbox|radio|range/.test(t.type)))) return;
+  e.preventDefault();
+  stepBack(e.shiftKey);
+});
 
 /* His setlist, pasted as text or a setlist.fm link, right where the songs are named: titles go onto the songs in
    order, parts with no music are skipped, nothing is re-cut. Artist, venue and date carry on to the sleeve. */
@@ -147,6 +239,8 @@ function setlistScreen(job) {
   });
   const legend = el("div", { class: "legend" }, ["song", "banter", "crowd", "other"].map((k) =>
     el("span", {}, el("i", { class: `swatch sw-${k}` }), TYPE_WORDS[k])),
+    job.tracks.some((t) => t.talk_at != null || t.talk_until != null)
+      ? el("span", {}, el("i", { class: "swatch sw-talk" }), "Talking on a song") : null,
     (job.joins || []).length ? el("span", {}, el("i", { class: "swatch sw-join" }), "Join") : null);
   const notes = [];
   if (job.titles_from_page) notes.push(`${job.titles_from_page} titles came from the video's page.`);
@@ -160,6 +254,7 @@ function setlistScreen(job) {
         el("p", {}, `${job.tracks.length} tracks: ${counts(job.tracks)}. ` +
           (flagged ? `${flagged} marked to listen to.` : "Nothing marked to listen to.") + " " + notes.join(" "))),
       next),
+    undoPart(job),
     setlistPart(job),
     talkPart(job),
     el("div", { class: "wave-wrap" }, canvas),
