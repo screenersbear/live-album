@@ -22,9 +22,11 @@ def rows(page, out, name, first, count=3, pad=40):
     a, b = tracks.nth(first), tracks.nth(min(first + count - 1, tracks.count() - 1))
     a.scroll_into_view_if_needed()
     page.wait_for_timeout(200)
+    y = page.evaluate("window.scrollY")
     top, bottom = a.bounding_box(), b.bounding_box()
-    page.screenshot(path=str(out / name), clip={"x": 0, "y": max(0, top["y"] - pad), "width": 1320,
-                                                 "height": bottom["y"] + bottom["height"] - top["y"] + 2 * pad})
+    page.screenshot(path=str(out / name), full_page=True,
+                    clip={"x": 0, "y": max(0, top["y"] + y - pad), "width": 1320,
+                          "height": bottom["y"] + bottom["height"] - top["y"] + 2 * pad})
 
 
 def main(show, out):
@@ -74,10 +76,9 @@ def main(show, out):
             rows(page, out, "38-titles-moved-along.png", max(0, k - 1), 4)
 
             # Join on every track, then split a joined pair back.
-            s = page.evaluate("LA.job.tracks.map((t, i) => [t, i]).filter(([t]) => t.type === 'song').slice(-2)"
-                              ".map(([, i]) => i)")
-            rows(page, out, "39-join-on-every-track.png", max(0, s[0] - 1), 3)
-            row = page.locator(".tracks .track").nth(s[1])
+            pair = page.evaluate("LA.job.tracks.findIndex((t, i, all) => t.type === 'song' && all[i + 1] && all[i + 1].type === 'song')")
+            rows(page, out, "39-join-on-every-track.png", max(0, pair - 1), 3)
+            row = page.locator(".tracks .track").nth(pair + 1)
             row.locator(".join-btn", has_text="Join onto").first.click()
             page.wait_for_function("LA.job.tracks.some(t => t.first_parts >= 2)")
             page.wait_for_timeout(400)

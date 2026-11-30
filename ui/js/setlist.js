@@ -35,7 +35,7 @@ function cutRow(job, i) {
     document.querySelector(".wave")?.scrollIntoView({ block: "center", behavior: "smooth" });
     stamp(`Zoomed in on cut ${i}, 4 s either side`);
   });
-  const join = el("button", { class: "ring small", type: "button", title: `Make tracks ${i} and ${i + 1} one track` },
+  const join = el("button", { class: "ring small join-cut", type: "button", title: `Make tracks ${i} and ${i + 1} one track` },
     icon("join"), `Join ${i} and ${i + 1}`);
   join.addEventListener("click", () => edit(join, { do: "join", index: i }, `Joined tracks ${i} and ${i + 1}`));
   return el("div", { class: "cut" },
@@ -43,7 +43,6 @@ function cutRow(job, i) {
     el("span", { class: "where" }, icon("cut"), el("span", { class: "mono" }, clock(t.start, true))),
     el("div", { class: "nudges" }, move(-1, "1 second earlier"), move(-0.1, "a tenth earlier"),
       move(0.1, "a tenth later"), move(1, "1 second later"), hear, look),
-    el("span", {}),
     join);
 }
 
