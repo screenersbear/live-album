@@ -64,8 +64,9 @@ def main(out):
             browser = (p.chromium.launch(executable_path=chrome) if chrome else p.chromium.launch())
             page = browser.new_page(viewport={"width": 1320, "height": 820}, device_scale_factor=2)
             page.goto(url)
-            page.wait_for_selector("#intro-start")
-            page.locator("#intro-start").click()
+            page.wait_for_selector(".sleeve, #intro-start")
+            if page.locator("#intro-start").count():
+                page.locator("#intro-start").click()
             page.wait_for_selector(".sleeve")
             page.wait_for_timeout(800)
             page.locator(".sleeve-art").screenshot(path=str(out / "35-sleeve-close.png"))
