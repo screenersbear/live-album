@@ -157,7 +157,7 @@ def plan(frames, duration, settings=None, seams=None, ranked=None, said=None):
         found = [s for s in found if s not in talked]
         if said is not None:
             said.append(f"{len(talked)} stretch{'es' if len(talked) > 1 else ''} of talking over the band "
-                        f"{'are' if len(talked) > 1 else 'is'} Speech, not a song. Make it a song if it is one.")
+                        f"{'are' if len(talked) > 1 else 'is'} taken as talk, not a song.")
     if settings.get("target_songs"):
         found, words = fit.to_count(found, int(settings["target_songs"]), frames, ranked)
         if words and said is not None:

@@ -108,4 +108,4 @@ clapping, a room murmur), as Opus, AAC and lossless sources. These need your Mac
     The setlist screen should have that many songs, named in order, with a line saying anything it joined or
     split to match. A setlist.fm link that can't be read says so and the show goes on without it.
 41. **Talk over the band.** On a show where the singer chats over the band between songs, that stretch should be
-    a Speech track, not a song.
+    talk (on the end of the song before, or its own Speech track), not a song.
