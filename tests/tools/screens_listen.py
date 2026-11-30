@@ -189,7 +189,7 @@ def main(show, out):
             page.locator("#cut-talk").check()
             page.wait_for_function("LA.job.cut_talk === true")
             k = page.evaluate("LA.job.tracks.map((t, i) => [t, i]).filter(([t]) => t.type === 'song')[1][1]")
-            page.locator(".tracks .track").nth(k).locator("select").select_option("banter")
+            page.locator(".tracks .track").nth(k).locator("select").first.select_option("banter")
             page.wait_for_function(f"LA.job.tracks[{k}].type === 'banter' && LA.job.tracks[{k}].keep === false")
             page.wait_for_timeout(300)
             off = page.evaluate("LA.job.tracks.filter(t => t.type === 'banter').map(t => [t.number, t.keep, t.talk_off, t.talk_split])")
