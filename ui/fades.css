@@ -5,3 +5,4 @@
 .fade-pick select { border: 0; border-bottom: 1px solid var(--hair); background: transparent; padding: 3px 2px;
                     min-height: 26px; cursor: pointer; }
 .fade-row { display: inline-flex; gap: 14px; margin-left: auto; }
+

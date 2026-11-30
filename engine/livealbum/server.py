@@ -16,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 from . import brain as brain_mod
-from . import extract, fetch, jobs, settings, waveform
+from . import extract, fetch, jobs, projects, settings, waveform
 
 UI = os.environ.get("LIVEALBUM_UI") or os.path.join(os.path.dirname(__file__), "..", "..", "ui")
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml",
@@ -117,8 +117,22 @@ def _post(route, body):
         made = job().crop_cover(body.get("id", ""), body.get("zoom", 1), body.get("x", 0), body.get("y", 0))
         return {"picked": made["id"], **job().view()}
     if route == "/api/make":
-        job().make(body.get("album", {}), body.get("formats", {}), body.get("cover"), body.get("level", "off"))
+        job().make(body.get("album", {}), body.get("formats", {}), body.get("cover"), body.get("level", "off"),
+                   body.get("replace", True))
         return job().view()
+    if route == "/api/fix":
+        job().back_to_edit()
+        return job().view()
+    if route == "/api/project/open":
+        with LOCK:
+            if STATE["job"] and STATE["job"].stage not in ("setlist", "done", "failed", "stopped"):
+                STATE["job"].stop()
+            STATE["job"] = jobs.Job.reopen(str(body.get("id", "")), settings.support(), brain())
+        return job().view()
+    if route == "/api/project/remove":
+        current = STATE["job"].work if STATE["job"] else None
+        projects.remove(settings.support(), str(body.get("id", "")), current)
+        return {"projects": projects.listing(settings.support())}
     if route == "/api/choose":
         return {"picked": _choose(body.get("kind", "video"))}
     if route == "/api/open":
@@ -174,6 +188,13 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {**settings.load(), "mac": platform.system() == "Darwin"})
         if path == "/api/brain":
             return self._send(200, brain().view())
+        if path == "/api/projects":
+            return self._send(200, {"projects": projects.listing(settings.support()),
+                                    "open": STATE["job"].id if STATE["job"] else None})
+        if path == "/api/level":
+            if not job().data:
+                raise ValueError("Not ready yet.")
+            return self._send(200, job().level_advice())
         if path == "/api/peaks":
             data = job().data
             if not data:

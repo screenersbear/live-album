@@ -55,7 +55,9 @@ function doneScreen(job) {
       el("div", {}, el("p", { class: "caps" }, "Pressed"), el("h1", {}, job.album.album || "Your album"),
         el("p", {}, bad.length ? `${bad.length} file${bad.length > 1 ? "s" : ""} to look at. The rest passed.`
           : "Every file passed the quality check.")),
-      el("div", { class: "btn-row" }, show, next || another)),
+      el("div", { class: "btn-row" }, fixButton(job), show, next || another)),
+    el("p", { class: "soft fix-hint" }, "Heard a mistake? Fix something takes you back to the setlist and the sleeve " +
+      "to recut or rename, and pressing again replaces this album. The show is kept under Your shows too."),
     next ? el("p", { class: "next-up" }, `Next in ${qi.title || "the playlist"}: ${queue[0].title}. ` +
       `${queue.length} more to go.`) : null,
     el("div", { class: "summary" },

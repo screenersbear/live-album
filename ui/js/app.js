@@ -49,6 +49,7 @@ function confirmStartOver() {
   return false;
 }
 
+document.getElementById("open-shows").addEventListener("click", (e) => { flash(e.currentTarget); openPanel("shows"); });
 document.getElementById("open-settings").addEventListener("click", (e) => { flash(e.currentTarget); openPanel("settings"); });
 document.getElementById("open-brain").addEventListener("click", (e) => { flash(e.currentTarget); openPanel("brain"); });
 document.getElementById("panel-close").addEventListener("click", (e) => { flash(e.currentTarget); closePanel(); stamp("Closed"); });

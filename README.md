@@ -87,6 +87,19 @@ run Album, Album artist, Artist, Date, Genre, Venue; Album artist stays empty un
 any peak passes -1 dBTP, and changes nothing else. "Louder, gentle limiter" goes up to 3 dB further, with a
 limiter holding only the loudest peaks under -1 dBTP. Every track gets the same change, the Original files are
 never touched, and the quality check says exactly what was done. No EQ, compression or noise removal.
+You can pick the level before it listens too, beside the talk choices. On the sleeve, each way up says whether it's
+advised for this show, measured from its sound: not when the show is already near streaming level, when its
+loudest moments already reach the top so it could hardly rise, or when the limiter would flatten too much.
+
+**Your shows.** Every show is kept as you work: the link or file, the cuts, titles, setlist, covers, fades and
+choices, saved after each change. "Your shows" at the top (or "Open a show from before" on the first screen)
+lists them; open one to carry on, recut or press it again. Each keeps a full-quality copy of its sound so it opens
+straight away; Remove frees that space and leaves the album alone. If the sound copy is gone, opening the show
+pulls it again and puts your cuts back when it's the same length.
+
+**Fix something after pressing.** On the finished album, "Fix something" takes you back to the setlist with
+everything as you left it. Rename or recut, then press again: by default it replaces the album it made before
+(the tick on the sleeve), so you don't end up with two copies.
 
 **Tags that travel.** Titles, album, album artist, artist, date, genre, track numbers and the cover live inside
 each file, nowhere else: ID3v2.3 for MP3 (the form Apple Music and Windows read best), Vorbis comments and a

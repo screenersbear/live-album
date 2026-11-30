@@ -96,3 +96,11 @@ clapping, a room murmur), as Opus, AAC and lossless sources. These need your Mac
     shows a ramp at the very start and end. Press Listen here at the start: it should rise from silence. Set a
     track's Fade out to 3 s, play its end, then press Next and make the album: in Music the first track fades in,
     that track and the last one fade out. The quality check should say "outside its fade" for those files.
+37. **Level advice.** On the first screen, set Level to "Raise the level", then start a show: the sleeve has it
+    picked. Under each way up there's a line saying whether it's advised for this show; on a loud show both
+    should say "Not advised" with the reason.
+38. **Fix something.** Make an album, play a track in Music, then press "Fix something". Rename a song, press it
+    again with "Replace the album made before" ticked: Finder should show one album, with the new name, and
+    Music should show it once after you add it again.
+39. **Your shows.** Quit the app, open it again and press "Your shows": the show is listed. Open it: the cuts and
+    titles are as you left them. Remove an old show: its album stays in your Music folder.

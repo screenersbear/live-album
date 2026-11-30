@@ -98,6 +98,8 @@ function dropScreen() {
     if (!many && picked.length === 1) startWith(picked[0], pick);
     else addParts(picked, `${picked.length} file${picked.length > 1 ? "s" : ""} added as parts. Check the order, then pull.`);
   });
+  const shows = el("button", { class: "ring", type: "button", id: "drop-shows" }, "Open a show from before");
+  shows.addEventListener("click", () => { flash(shows); openPanel("shows"); });
   const help = many
     ? "Each part is pulled in turn and joined end to end. If one part repeats the end of the one before, " +
       "the repeat is found and left out, and any song that runs across a join is marked for a listen."
@@ -112,7 +114,7 @@ function dropScreen() {
       el("div", { class: "link-row" }, input, add, pull),
       el("p", { class: "hint soft" }, many ? "Add as many parts as the show has, then pull them together."
         : "A show split across videos? Add each part."),
-      el("div", { class: "or-row" }, el("span", { class: "soft" }, "or"), pick),
+      el("div", { class: "or-row" }, el("span", { class: "soft" }, "or"), pick, el("span", { class: "soft" }, "or"), shows),
       talkChoices()));
   setTimeout(() => input.focus(), 50);
   return stage;

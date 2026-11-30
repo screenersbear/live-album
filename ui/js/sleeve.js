@@ -6,6 +6,10 @@ function sleeveDraft(job) {
     // Album artist only needs filling in when it differs (a various-artists night, a band backing someone).
     if (d.album.album_artist === d.album.artist) d.album.album_artist = "";
   }
+  const saved = job.sleeve || {};              // a show pressed before, or opened again: as it was last pressed
+  if (!d.formats && saved.formats) d.formats = JSON.parse(JSON.stringify(saved.formats));
+  if (!d.level) d.level = saved.level || job.level_start || "off";
+  if (d.cover === undefined && saved.cover) d.cover = saved.cover;
   if (!d.formats) {
     const s = job.suggested;
     d.formats = { flac: { on: s.flac.on, bits: s.flac.bits }, mp3: { on: s.mp3.on, mode: s.mp3.mode, custom: "" },
@@ -167,6 +171,7 @@ const LEVELS = [
 
 function levelPart(job, d) {
   if (!d.level) d.level = "off";
+  levelAdvice();
   const options = LEVELS.map(([id, name, why]) => {
     const radio = el("input", { type: "radio", name: "level", value: id, checked: d.level === id });
     radio.addEventListener("change", () => {
@@ -175,7 +180,8 @@ function levelPart(job, d) {
       stamp(id === "off" ? "Level: as recorded" : `Level: ${name.toLowerCase()}`);
     });
     return el("label", { class: "level" + (d.level === id ? " on" : ""), "data-id": id },
-      el("span", { class: "level-name" }, radio, name), el("span", { class: "soft" }, why));
+      el("span", { class: "level-name" }, radio, name), el("span", { class: "soft" }, why),
+      el("span", { class: "advice soft", "data-advice": id }, id === "off" ? "" : "Measuring this show…"));
   });
   return el("section", { class: "level-part" },
     el("h3", {}, "Level"),
@@ -221,7 +227,7 @@ function sleeveScreen(job) {
   const press = el("button", { class: "ring go", type: "button" }, "Press it");
   press.addEventListener("click", async () => {
     const out = await act(press, () => api("/api/make", { album: d.album, formats: d.formats, cover: d.cover,
-      level: d.level || "off" }), "Pressing");
+      level: d.level || "off", replace: d.replace !== false }), "Pressing");
     if (out) render(out);
   });
   const kept = job.tracks.filter((t) => t.keep !== false).length;
@@ -236,5 +242,6 @@ function sleeveScreen(job) {
           textField(d, "album_artist", "Album artist", false, "Same as the artist"), textField(d, "artist", "Artist"),
           textField(d, "date", "Date"), genreField(job, d), textField(d, "venue", "Venue", true)),
         formatsPart(job, d),
-        levelPart(job, d))));
+        levelPart(job, d),
+        replacePart(job, d))));
 }

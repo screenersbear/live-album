@@ -13,6 +13,11 @@ function talkChoices() {
   const secs = el("input", { class: "field mono", type: "number", id: "start-talk-min", min: 5, max: 600, value: s.talk_min,
     "aria-label": "Seconds of talking before it gets its own track" });
   secs.addEventListener("change", () => save(null, { talk_min: secs.value }, `Talk under ${secs.value} s stays on the song before`));
+  const level = el("select", { id: "start-level", "aria-label": "Level" },
+    [["off", "As recorded"], ["raise", "Raise the level"], ["limit", "Louder, gentle limiter"]].map(([id, words]) =>
+      el("option", { value: id, selected: (s.level || "off") === id }, words)));
+  level.addEventListener("change", () => save(null, { level: level.value },
+    `Level: ${level.options[level.selectedIndex].text.toLowerCase()}`));
   return el("div", { class: "talk-choices" },
     el("p", { class: "caps" }, "Before it listens"),
     el("label", { class: "choose-row" }, secs,
@@ -21,5 +26,8 @@ function talkChoices() {
     el("label", { class: "choose-row" }, el("span", { class: "box-cell" }, box),
       el("span", {}, el("b", {}, "Cut out the talking"),
         el("span", { class: "soft" }, "Lift talk off the songs and leave every Speech track off the album."))),
-    el("p", { class: "soft hint" }, "Kept for next time. Both can be changed on the setlist too."));
+    el("label", { class: "choose-row wide" },
+      el("span", {}, el("span", { class: "level-start" }, el("b", {}, "Level"), level),
+        el("span", { class: "soft" }, "Once it has listened, the sleeve says whether a boost is advised for this show."))),
+    el("p", { class: "soft hint" }, "Kept for next time. The talk can be changed on the setlist, the level on the sleeve."));
 }

@@ -1,0 +1,12 @@
+/* Your shows, in the side panel; the replace tick on the sleeve; level advice. */
+.shows { list-style: none; padding: 0; margin: 14px 0 18px; }
+.shows li { display: grid; gap: 10px; padding: 14px 0; border-top: 1px solid var(--hair); }
+.shows li p { margin: 2px 0 0; font-size: 13px; }
+.shows .btn-row { gap: 8px; margin: 0; }
+.replace-row { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 18px; cursor: pointer; }
+.replace-row input { width: 18px; height: 18px; accent-color: var(--green); margin-top: 2px; }
+.level .advice { display: block; font-size: 13px; margin-top: 4px; }
+.level .advice.no { color: var(--ink); font-weight: 600; }
+.level .advice.no::before { content: ""; display: inline-block; width: 10px; height: 10px; background: var(--mango);
+                            margin-right: 6px; vertical-align: -1px; }
+.level .advice.yes { color: var(--green); }

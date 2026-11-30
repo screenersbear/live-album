@@ -34,3 +34,6 @@
 /* "See in timeline" under a track's title: a quiet text link, still a 24 px target. */
 .from .see-link { font-size: 11px; padding: 4px 0; color: var(--green); border-bottom: 1px solid transparent; }
 .from .see-link:hover { border-bottom-color: var(--green); }
+.choose-row.wide { grid-template-columns: 1fr; padding-left: 90px; }
+.level-start { display: flex; gap: 12px; align-items: center; }
+.level-start select { border: 0; border-bottom: 1px solid var(--hair); background: transparent; min-height: 32px; cursor: pointer; }

@@ -61,6 +61,44 @@ def plan(choice, loudness, true_peak, headroom_db=0.0):
     return {"choice": choice, "gain_db": gain, "limiter": limiter, "loudness": loudness, "true_peak": true_peak}
 
 
+def advice(loudness, true_peak, headroom_db=0.0):
+    """Whether each way up is advised for this show, measured: {choice: {"ok": bool, "says": plain words}}.
+    His ask, Nov 30: "for the volume boost, can it say when it's not recommended?"
+    - Already at streaming level or louder: neither way up would do anything worth having.
+    - Peaks already at the top: "raise" can barely move; "limit" may still help a quiet recording.
+    - The limiter would have to press the loudest moments down by more than 2.5 dB: drums and crowd lose their
+      punch, so it isn't advised (it never goes past 3 dB in any case)."""
+    out = {"off": {"ok": True, "says": f"It plays at about {loudness:.0f} LUFS as recorded."},
+           "measured": {"loudness": round(loudness, 1), "true_peak": round(true_peak, 1)}}
+    loud = loudness >= TARGET - 0.5
+    up = plan("raise", loudness, true_peak, headroom_db)
+    gain = up["gain_db"] if not up.get("already") and up["choice"] != "off" else 0.0
+    if loud:
+        out["raise"] = {"ok": False, "says": f"Not advised: it's already at streaming level ({loudness:.0f} LUFS), "
+                                             "so this would change nothing."}
+    elif gain < 1.0:
+        out["raise"] = {"ok": False, "says": "Not advised: its loudest moments already reach the top, so it can "
+                                             + (f"only rise {gain:.1f} dB." if gain >= 0.1 else "hardly rise at all.")}
+    else:
+        out["raise"] = {"ok": True, "says": f"Raises it {gain:.1f} dB, to about {loudness + gain:.0f} LUFS. Nothing is squashed."}
+    lim = plan("limit", loudness, true_peak, headroom_db)
+    lgain = lim["gain_db"] if not lim.get("already") and lim["choice"] != "off" else 0.0
+    squash = max(0.0, true_peak + lgain - CEILING) if lim.get("limiter") else 0.0
+    if loud:
+        out["limit"] = {"ok": False, "says": f"Not advised: it's already at streaming level ({loudness:.0f} LUFS), "
+                                             "and a limiter would only flatten it."}
+    elif lgain < 1.0:
+        out["limit"] = {"ok": False, "says": "Not advised: it can hardly get louder without squashing it."}
+    elif squash > 2.5:
+        out["limit"] = {"ok": False, "says": f"Not advised: to get {lgain:.1f} dB louder the limiter would press its "
+                                             f"loudest moments down by about {squash:.1f} dB, which flattens the drums "
+                                             "and the crowd."}
+    else:
+        out["limit"] = {"ok": True, "says": f"Raises it {lgain:.1f} dB" + (
+            f", trimming the loudest moments by up to {squash:.1f} dB." if squash >= 0.1 else ", with nothing to trim.")}
+    return out
+
+
 def limited_master(master, gain_db, folder):
     """The levelled show, checked: if a peak between samples still rises above the -1 dBTP ceiling, the limiter's
     ceiling is lowered by that much and it's made again (at most three tries). Returns (path, (LUFS, dBTP))."""

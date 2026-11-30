@@ -15,7 +15,7 @@ from pathlib import Path
 
 from .problems import Plain, words_for
 from . import reflow, setlist_import
-from . import album, analyze, cover, edits, export, fades, fetch, joins, level, probe, quality, settings, setlist, tags, thermal, verify
+from . import album, analyze, cover, edits, export, fades, fetch, projects, joins, level, probe, quality, settings, setlist, tags, thermal, verify
 
 STAGE_WORDS = {
     "read": "Reading the link",
@@ -71,6 +71,24 @@ class Job:
         self.cover_pick, self.started = None, time.time()
         self._stop = threading.Event()
         self.lock = threading.RLock()
+        self._measuring = threading.Lock()
+        self.restore, self.sleeve, self.last_result, self.replace = None, None, None, True   # projects
+
+    @classmethod
+    def reopen(cls, project_id, home, brain=None):
+        """A kept show, opened on the setlist as he left it. Its sound is pulled again if the copy is gone."""
+        state = projects.load(home, project_id)
+        job = cls(state["sources"], home, brain)
+        job.id, job.work = state["id"], projects.folder_of(home, project_id)
+        master = (state.get("data") or {}).get("master")
+        if master and Path(master).exists():
+            projects.restore(job, state)
+            job.stage, job.fraction = "setlist", 1.0
+            job._measure_soon()
+        else:
+            job.restore = state
+            job.start()
+        return job
 
     # Running ---------------------------------------------------------------
     def stop(self):
@@ -139,6 +157,12 @@ class Job:
             if chosen["cut_talk"]:                    # his choice before it listened; the box is still there to untick
                 edits.cut_talk(self.data, True)
             fades.start(self.data, chosen)            # the album fades in and out when it's more than one song
+            self.data["level_start"] = chosen["level"]
+            if self.restore:                          # a kept show pulled again: his cuts and titles go back on
+                self.note = projects.put_back(self.data, self.restore)
+                self.album = self.restore.get("album") or self.album
+                self.setlist_note, self.sleeve = self.restore.get("setlist_note", ""), self.restore.get("sleeve")
+                self.last_result = self.restore.get("result")
             self.suggested = quality.suggest(self.data["info"])
             self._report("covers", None)
             if joined:
@@ -148,8 +172,11 @@ class Job:
             self.covers = cover.candidates(self.work, self.data["tracks"], video, self.meta.get("thumbnail_file"))
             self.cover_pick = self.covers[0]["id"] if self.covers else None
             self._report("setlist", 1.0)
+            projects.save(self)
+            self._measure_soon()
         except (fetch.Cancelled, InterruptedError):
-            self._let_go(self.work)
+            if not self.restore:
+                self._let_go(self.work)
             self._report("stopped")
         except Exception as error:  # shown to him in plain words, full detail kept in the log
             self._fail(error)
@@ -284,6 +311,7 @@ class Job:
         del self.undo[:-self.UNDO_MOST]
         self.redo.clear()
         self.undo_note = ""
+        projects.save(self)
 
     def _words(self, change):
         """What a fix was, in a few words, for the Undo button and its note."""
@@ -335,6 +363,7 @@ class Job:
             give.append((self._snapshot(), words))
             self._restore(snap)
             self.undo_note = f"{'Redid' if forward else 'Undid'} {words}."
+            projects.save(self)
             return words
 
     def problem(self):
@@ -362,6 +391,7 @@ class Job:
             raise ValueError("That picture can't be opened.")
         self.covers += made
         self.cover_pick = made[0]["id"]
+        projects.save(self)
         return made[0]
 
     # Pressing -------------------------------------------------------------
@@ -372,9 +402,10 @@ class Job:
         made = cover.crop(self.work, base, zoom, x, y)
         self.covers.append(made)
         self.cover_pick = made["id"]
+        projects.save(self)
         return made
 
-    def make(self, details, formats, cover_id, loudness="off"):
+    def make(self, details, formats, cover_id, loudness="off", replace=True):
         if self.stage != "setlist":
             raise ValueError("The setlist isn't ready yet.")
         self.level = loudness if loudness in level.CHOICES else "off"
@@ -383,6 +414,8 @@ class Job:
         chosen = _merge_formats(self.suggested, formats)
         if not any(chosen[f]["on"] for f in ("flac", "mp3", "original")):
             raise ValueError("Pick at least one format.")
+        self.replace = bool(replace)
+        self.sleeve = {"formats": formats, "level": self.level, "cover": self.cover_pick}
         self._report("press", 0.0)
         threading.Thread(target=self._press, args=(chosen,), daemon=True).start()
 
@@ -392,6 +425,9 @@ class Job:
             for t in self.data["tracks"]:
                 if not keep_extras and t["type"] in ("banter", "crowd"):
                     t["keep"] = False
+            before = (self.last_result or {}).get("folder") if self.replace else None
+            if before and Path(before).is_dir():
+                _clear_album(Path(before))            # pressed again: this show's earlier album makes way
             folder = self._pressing_into = _free_folder(export.album_folder(settings.load()["output"], self.album))
             run, plan = self._level()
             files, pressed = export.press(run, self.album, chosen, folder,
@@ -419,10 +455,10 @@ class Job:
             (folder / "Quality check.txt").write_text(_check_text(self.result, self.data))
             self._tell_brain(chosen, pressed)
             self._report("done", 1.0)
+            projects.save(self)
         except InterruptedError:
             self._let_go(getattr(self, "_pressing_into", None))   # the half-made album folder this run made
-            self._let_go(self.work)
-            self._report("stopped")
+            self._report("stopped")                                  # the show itself stays kept, to open again
         except Exception as error:
             self._fail(error)
 
@@ -432,7 +468,7 @@ class Job:
         choice = getattr(self, "level", "off")
         if choice == "off":
             return self.data, {"choice": "off", "gain_db": headroom, "limiter": False}
-        loudness, true_peak = level.measure(self.data["master"])
+        loudness, true_peak = self.data.get("measured") or level.measure(self.data["master"])
         plan = level.plan(choice, loudness, true_peak, headroom)
         if not plan["limiter"]:
             return self.data, plan
@@ -464,6 +500,30 @@ class Job:
             self.brain.record("covers", "pick", "thumb" if pick == "thumb" else "own" if pick.startswith("own")
                               else "shot")
 
+    def back_to_edit(self):
+        """After pressing: back to the setlist to rename or recut, then press again over the same album."""
+        if self.stage != "done":
+            raise ValueError("There's no pressed album to go back from.")
+        self.last_result, self.result = self.result, None
+        self._report("setlist", 1.0)
+        projects.save(self)
+
+    def _measure_soon(self):
+        threading.Thread(target=self._quietly_measure, daemon=True).start()
+
+    def _quietly_measure(self):
+        try:
+            self.level_advice()
+        except Exception:  # the sleeve asks again and says so if it can't
+            pass
+
+    def level_advice(self):
+        """How loud the show is, measured once, and whether each level choice is advised for it."""
+        with self._measuring:
+            if not self.data.get("measured"):
+                self.data["measured"] = list(level.measure(self.data["master"]))
+        return level.advice(*self.data["measured"], export.headroom(self.data.get("peak")))
+
     # Showing --------------------------------------------------------------
     def view(self):
         words = STAGE_WORDS.get(self.stage, "")
@@ -488,6 +548,8 @@ class Job:
                         "undo": self.undo[-1][1] if self.undo else "", "redo": self.redo[-1][1] if self.redo else "",
                         "undo_note": self.undo_note,
                         "fades": fades.of(d), "fade_at": fades.effective(d),
+                        "level_start": d.get("level_start", "off"), "sleeve": self.sleeve,
+                        "made_before": (self.last_result or {}).get("folder", ""),
                         "tracks": [_public(t, d) for t in d["tracks"]]})
         return out
 
@@ -595,3 +657,14 @@ def _check_text(result, data):
     for c in result["checks"]:
         lines.append(f"{'PASS' if c['ok'] else 'LOOK'}  {c['format'].upper():8} {c['file']}: {c['says']}")
     return "\n".join(lines) + "\n"
+
+
+def _clear_album(folder):
+    """Take out what this app pressed into an album folder (its format folders, cover and check), and the
+    folder itself if nothing else is left in it. Anything else he put there stays."""
+    for name in ("FLAC", "MP3", "Original"):
+        shutil.rmtree(folder / name, ignore_errors=True)
+    for name in ("cover.jpg", "Quality check.txt"):
+        (folder / name).unlink(missing_ok=True)
+    if folder.is_dir() and not any(folder.iterdir()):
+        folder.rmdir()
