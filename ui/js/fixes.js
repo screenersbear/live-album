@@ -65,7 +65,7 @@ function joinLine(job, i) {
   }
   return el("div", { class: "talk-line attach" },
     el("span", { class: "talk-said soft" }, t.type === "song" ? "Join with" : "Belongs with a song?"),
-    el("div", { class: "btn-row" }, buttons));
+    el("div", { class: "btn-row" }, buttons), trackFades(job, t));
 }
 
 /* A track the listener called a song that is mostly talking: say so, with one tap to make it Speech. With a

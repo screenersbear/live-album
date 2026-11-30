@@ -61,6 +61,12 @@ function settingsPanel(s) {
     input.addEventListener("change", () => save(null, { [key]: input.value }, `${label}: ${input.value} s`));
     return el("label", { class: "set-row" }, el("b", {}, label), el("span", { class: "note" }, help), input);
   };
+  const fade = (key, label, help) => {
+    const input = el("input", { class: "field mono", type: "number", min: 0, max: 30, step: 0.5, value: s[key] });
+    input.addEventListener("change", () => save(null, { [key]: input.value },
+      Number(input.value) ? `${label}: ${input.value} s on new shows` : `${label}: off on new shows`));
+    return el("label", { class: "set-row" }, el("b", {}, label), el("span", { class: "note" }, help), input);
+  };
   const keep = el("button", { class: "toggle" + (s.keep_banter ? " on" : ""), type: "button" },
     s.keep_banter ? icon("check") : null, s.keep_banter ? "On" : "Off");
   keep.addEventListener("click", () => save(keep, { keep_banter: !s.keep_banter },
@@ -75,6 +81,8 @@ function settingsPanel(s) {
     number("talk_min", "Talking gets its own track after", "Seconds of talking between songs. Shorter talk stays on the end of the song before."),
     el("div", { class: "set-row" }, el("b", {}, "Start with Cut out the talking"),
       el("div", { class: "two" }, el("span", { class: "note" }, "Ticked on each new show. Untick it on the setlist any time."), cut)),
+    fade("album_fade_in", "Album fades in", "Seconds the first track fades in, on a show of more than one song. 0 is off."),
+    fade("album_fade_out", "Album fades out", "Seconds the last track fades out, likewise. Change either on the setlist too."),
     number("banter_min", "Applause or silence gets its own track after", "Seconds of crowd or quiet between songs before it becomes a track."),
     number("min_song", "Shortest song", "Seconds of music before it counts as a song."),
     el("div", { class: "set-row" }, el("b", {}, "Press speech and audience tracks"),

@@ -92,3 +92,7 @@ clapping, a room murmur), as Opus, AAC and lossless sources. These need your Mac
     and "Hear the talk" do the same for their stretch.
 35. **See in timeline.** Under a track's title, press "See in timeline": the page scrolls up to the strip, zoomed
     in on that track, shaded mango. Do the same beside some talking on a song. Click the strip and the shade goes.
+36. **Fades.** On a show of several songs, the Fades line says the album fades in 2 s and out 5 s, and the strip
+    shows a ramp at the very start and end. Press Listen here at the start: it should rise from silence. Set a
+    track's Fade out to 3 s, play its end, then press Next and make the album: in Music the first track fades in,
+    that track and the last one fade out. The quality check should say "outside its fade" for those files.

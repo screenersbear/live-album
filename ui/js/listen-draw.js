@@ -40,6 +40,7 @@ function listenDraw(now) {
     g.fillRect(x0, mid - h, Math.max(1, x1 - x0 - (x1 - x0 > 3 ? 0.5 : 0)), h * 2);
   }
   g.globalAlpha = 1;
+  drawFades(g, job, xOf, width, top, bottom);
 
   // Each track's name on a hairline where it starts (or at the left edge for the one already playing).
   g.font = "600 12px Figtree, sans-serif";

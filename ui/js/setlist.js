@@ -210,6 +210,7 @@ function setlistScreen(job) {
     undoPart(job),
     setlistPart(job),
     talkPart(job),
+    fadesPart(job),
     el("div", { class: "wave-wrap" }, canvas),
     zoom,
     el("div", { class: "wave-tools" }, hear, add, at, legend),

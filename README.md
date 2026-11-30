@@ -62,6 +62,13 @@ typing). The note beside the buttons says what was undone.
 **Names for parts with no music.** Talking is "Speech 1, Speech 2…", applause and crowd noise "Audience 1…", and
 dead air "Silence 1…". Each can be renamed like any title, and a typed name is never changed.
 
+**Fades.** On a show with more than one song, the first track fades in over 2 seconds and the last fades out over
+5, so the album starts and ends cleanly; a single song gets none. Under "Cut out the talking", the Fades picks
+change either one or switch it off, and "Every track" fades every track in and out (off at first, so the run
+between songs stays seamless). Each track has its own Fade in and Fade out on its row. The fades show on the
+strip as a ramp, play as they'll sound, are pressed into the MP3 and FLAC, and Undo covers them. Settings sets
+the album's lengths for new shows. The Original files are copied untouched, so they never fade.
+
 **Zoom in on the strip.** Zoom in, Zoom out and Whole show sit under the strip, or pinch (Ctrl+scroll) on it.
 Zoomed in, drag the strip or swipe sideways to move along, and every cut row has "See in timeline" for 4 seconds
 either side of that cut. Every track has "See in timeline" under its title, and talking on a song has one

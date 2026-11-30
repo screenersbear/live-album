@@ -26,6 +26,9 @@ ShowPlay.start = async function (from, until, key, label) {
   await ctx.resume();
   const run = ++ShowPlay.run;
   ShowPlay.from = Math.max(0, Math.min(from, job.duration - 0.5));
+  ShowPlay.gain = ctx.createGain();                // follows the fades as it plays
+  ShowPlay.gain.gain.value = fadeGainAt(job, ShowPlay.from);
+  ShowPlay.gain.connect(ctx.destination);
   ShowPlay.t0 = ctx.currentTime + 0.25;            // a moment for the first piece to arrive
   ShowPlay.at = ShowPlay.from;
   showButton();
@@ -48,7 +51,7 @@ ShowPlay.start = async function (from, until, key, label) {
     if (n === 0 && ctx.currentTime > ShowPlay.t0) ShowPlay.t0 = ctx.currentTime + 0.05;   // a slow first piece
     const node = ctx.createBufferSource();
     node.buffer = sound;
-    node.connect(ctx.destination);
+    node.connect(ShowPlay.gain);
     node.start(ShowPlay.t0 + n * SHOW_PIECE);
     ShowPlay.nodes.push(node);
   }
@@ -101,6 +104,7 @@ function showTick() {
   const now = ShowPlay.now();
   if (now >= (ShowPlay.until != null ? ShowPlay.until : LA.job.duration)) { ShowPlay.stop(); return; }
   ShowPlay.at = now;
+  if (ShowPlay.gain) ShowPlay.gain.gain.setTargetAtTime(fadeGainAt(LA.job, now), ShowPlay.ctx.currentTime, 0.015);
   const v = waveView(LA.job);
   if (!v.whole && (now > v.end || now < v.start)) setWaveView(LA.job, now - (v.end - v.start) * 0.1, v.end - v.start);
   else redrawWave();

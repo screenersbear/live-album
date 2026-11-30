@@ -100,6 +100,7 @@ function drawWave(canvas, job, playhead, focusCut) {
     g.fillRect(x0, mid - h, Math.max(1, x1 - x0 - (x1 - x0 > 3 ? 0.4 : 0)), h * 2);
   }
   g.globalAlpha = 1;
+  drawFades(g, job, xOf, width, 4, height - 16);          // fade ramps over the shape
   // Talking riding on a song: a green bracket under it, so it reads as part of that song (shape, not only colour).
   job.tracks.forEach((tr) => {
     if (tr.type !== "song") return;

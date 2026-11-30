@@ -120,6 +120,7 @@ function listenTick() {
   const playing = Listen.play && Player.playing === Listen.play;
   const audio = document.getElementById("player");
   const now = playing ? Listen.from + (audio.currentTime || 0) : null;
+  audio.volume = playing ? fadeGainAt(LA.job, now) : 1;              // plays with the fades
   const said = document.getElementById("listen-now");
   if (said && Listen.clip) said.textContent = playing ? `Playing ${clock(now, true)}`
     : `${clock(Listen.clip.from, true)} to ${clock(Listen.clip.to, true)}`;

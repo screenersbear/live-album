@@ -127,6 +127,31 @@ def main(show, out):
             print("SEE IN TIMELINE", page.evaluate("[LA.waveView.start, LA.waveView.end, LA.highlight]"))
             page.evaluate("LA.highlight = null; setWaveView(LA.job, 0, LA.job.duration)")
 
+            # Fades: the album's picks above the strip, and one track's own fade out, drawn as a ramp.
+            page.evaluate("window.scrollTo(0, 0)")
+            print("FADES AT START", page.evaluate("[LA.job.fades, LA.job.fade_at]"))
+            row = page.locator(".tracks .track").nth(k)
+            row.locator(".fade-pick select").nth(1).select_option("5")
+            page.wait_for_function(f"LA.job.fade_at[LA.job.tracks[{k}].id][1] === 5 && LA.job.undo.includes('fades')")
+            page.evaluate(f"setWaveView(LA.job, LA.job.tracks[{k}].end - 14, 20)")
+            page.evaluate("window.scrollTo(0, 0)")
+            page.wait_for_timeout(500)
+            top = page.locator(".fades-part").bounding_box()
+            strip = page.locator(".wave").bounding_box()
+            y = page.evaluate("window.scrollY")
+            page.screenshot(path=str(out / "52-fades.png"), full_page=True,
+                            clip={"x": 0, "y": top["y"] + y - 16, "width": 1320, "height": strip["y"] + strip["height"] - top["y"] + 40})
+            row.scroll_into_view_if_needed()
+            page.wait_for_timeout(200)
+            y = page.evaluate("window.scrollY")
+            a = row.bounding_box()
+            page.screenshot(path=str(out / "53-a-track-fades-out.png"), full_page=True,
+                            clip={"x": 0, "y": a["y"] + y - 20, "width": 1320, "height": a["height"] + 40})
+            page.evaluate("document.activeElement.blur()")
+            page.keyboard.press("Meta+z" if sys.platform == "darwin" else "Control+z")
+            page.wait_for_function(f"!(LA.job.tracks[{k}].fade_out)")
+            page.evaluate("setWaveView(LA.job, 0, LA.job.duration); window.scrollTo(0, 0)")
+
             # Drag cut 2's arrowhead along the strip: the time shows while dragging, the list and Undo follow.
             page.evaluate("window.scrollTo(0, 0)")
             box2 = page.locator(".wave").bounding_box()
