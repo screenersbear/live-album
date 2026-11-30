@@ -38,5 +38,9 @@ pressing, pressed (with the quality check), plus Settings and For the brain pane
 A bootleg live record sleeve. Print green `#13803F` leads (buttons, marks, small text), mango `#FFD100`
 supports as a fill only (the record, the pulled-out track), never as text on paper. A deeper mango `#B87A00`
 draws banter on the waveform. Ink `#313D45`, paper `#FAFAF7`.
+The big green (the sleeve on the first screens, the empty cover) is a worn record sleeve: `ui/wear.svg` draws
+grain, faded patches, scuffs, the ring a record rubs through and rubbed edges from noise, in paper and a little ink.
+It stays almost flat under the small caps line and the middle, so words keep 4.5:1. Buttons, small marks, the
+waveform and photos stay flat.
 Big Shoulders Display for titles, Figtree for words, IBM Plex Mono for times. Every button flashes and the
 stamp at the top says what happened. Rows of controls keep their places even when a button is hidden.

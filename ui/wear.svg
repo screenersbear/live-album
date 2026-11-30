@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" preserveAspectRatio="none">
+  <!-- Wear on the print-green sleeve, drawn from noise (no photo): grain, faded patches, a few scuffs,
+       the ring a record rubs through from inside, and rubbed edges. Paper shows through where the green
+       wore off; a little ink grime sits on top. Laid over the green as a background, under all words. -->
+  <defs>
+    <!-- Keeps the small words readable: the caps line on top and a record's label in the middle stay
+         almost flat. Paper at 3% over the green still gives 4.5:1 for small text. -->
+    <linearGradient id="top" x1="0" y1="0" x2="0" y2="1">
+      <stop offset=".17" stop-color="#fff" stop-opacity=".18"/>
+      <stop offset=".27" stop-color="#fff"/>
+    </linearGradient>
+    <radialGradient id="label" cx=".5" cy=".5" r=".5">
+      <stop offset=".22" stop-color="#000" stop-opacity=".85"/>
+      <stop offset=".4" stop-color="#000" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="safe" maskUnits="userSpaceOnUse" x="0" y="0" width="400" height="400">
+      <rect width="400" height="400" fill="url(#top)"/>
+      <rect width="400" height="400" fill="url(#label)"/>
+    </mask>
+
+    <filter id="grain" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="1.2" numOctaves="2" seed="7"/>
+      <feColorMatrix values="0 0 0 0 .98  0 0 0 0 .98  0 0 0 0 .97  3.4 0 0 0 -2"/>
+    </filter>
+    <filter id="grime" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="21"/>
+      <feColorMatrix values="0 0 0 0 .19  0 0 0 0 .24  0 0 0 0 .27  3 0 0 0 -1.75"/>
+    </filter>
+    <filter id="fade" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".007 .011" numOctaves="4" seed="11"/>
+      <feColorMatrix values="0 0 0 0 .98  0 0 0 0 .98  0 0 0 0 .97  1 0 0 0 -.42"/>
+    </filter>
+    <filter id="scuff" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".006 .16" numOctaves="2" seed="4"/>
+      <feColorMatrix values="0 0 0 0 .98  0 0 0 0 .98  0 0 0 0 .97  6 0 0 0 -3.85"/>
+    </filter>
+    <filter id="rubbed" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".04" numOctaves="3" seed="5" result="wobble"/>
+      <feDisplacementMap in="SourceGraphic" in2="wobble" scale="7" xChannelSelector="R" yChannelSelector="G" result="shape"/>
+      <feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="3" seed="9"/>
+      <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  2.6 0 0 0 -.8" result="holes"/>
+      <feComposite in="shape" in2="holes" operator="in"/>
+    </filter>
+  </defs>
+
+  <g mask="url(#safe)">
+    <rect width="400" height="400" filter="url(#fade)"/>
+    <g transform="rotate(-14 200 200)">
+      <rect x="-60" y="-60" width="520" height="520" filter="url(#scuff)"/>
+    </g>
+    <g filter="url(#rubbed)" fill="none" stroke="#FAFAF7">
+      <circle cx="204" cy="198" r="171" stroke-width="15" stroke-opacity=".34"/>
+      <circle cx="204" cy="198" r="177" stroke-width="3" stroke-opacity=".5"/>
+    </g>
+  </g>
+  <rect width="400" height="400" filter="url(#grain)"/>
+  <rect width="400" height="400" filter="url(#grime)"/>
+  <g filter="url(#rubbed)">
+    <rect x="0" y="0" width="400" height="400" fill="none" stroke="#FAFAF7" stroke-width="12" stroke-opacity=".6"/>
+  </g>
+</svg>
