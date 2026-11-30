@@ -63,8 +63,11 @@ typing). The note beside the buttons says what was undone.
 dead air "Silence 1…". Each can be renamed like any title, and a typed name is never changed.
 
 **Zoom in on the strip.** Zoom in, Zoom out and Whole show sit under the strip, or pinch (Ctrl+scroll) on it.
-Zoomed in, drag the strip or swipe sideways to move along, and every cut row has "Zoom here" for 4 seconds
-either side of that cut. The close-up is drawn from the sound itself, down to 2 seconds across, so a click
+Zoomed in, drag the strip or swipe sideways to move along, and every cut row has "See in timeline" for 4 seconds
+either side of that cut. Every track has "See in timeline" under its title, and talking on a song has one
+beside it: the page scrolls up to the strip, zoomed in on it, with that stretch shaded mango until the strip is
+clicked. Every play button on the list plays the whole track (or the whole bit of talking) start to end, with
+the line running across the strip; press it again, or the space bar, to stop. The close-up is drawn from the sound itself, down to 2 seconds across, so a click
 places the spot to the hundredth of a second.
 
 **Frame the cover.** On the sleeve, "Crop and zoom" opens the chosen cover over the whole uncropped picture.

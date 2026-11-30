@@ -42,7 +42,7 @@ clapping, a room murmur), as Opus, AAC and lossless sources. These need your Mac
     from where this was built, so a real page is checked here first.)
 18. **Details.** If anything fails, the message is one plain sentence; "Details" shows the full log to copy.
 19. **Zoom the strip.** On the setlist, press Zoom in a few times, pinch on the trackpad, swipe sideways, and
-    drag the strip: it should follow smoothly and the "Showing" line should say what's on screen. "Zoom here" on
+    drag the strip: it should follow smoothly and the "Showing" line should say what's on screen. "See in timeline" on
     a cut should show 4 s either side. Click a spot, Add a cut here, then Hear where … ends.
 20. **Frame the cover.** On the sleeve, press "Crop and zoom", drag the picture, pinch to zoom, press
     "Whole picture" then zoom out once more: white shows around it. "Use this crop", press it, and check the
@@ -87,3 +87,8 @@ clapping, a room murmur), as Opus, AAC and lossless sources. These need your Mac
 33. **Drag a cut.** Hover a cut's arrowhead at the top of the strip: the pointer becomes a sideways arrow. Drag it a
     little: the cut follows with a mango tag showing its time, and on letting go the list below shows the new time.
     Command-Z puts it back. A plain click on the arrowhead opens the box for that cut.
+34. **Whole tracks play.** Press a track's play button: it should play the whole track to its end, with the line
+    running across the strip and the button saying Stop. Press it again, or the space bar, to stop. "Hear it"
+    and "Hear the talk" do the same for their stretch.
+35. **See in timeline.** Under a track's title, press "See in timeline": the page scrolls up to the strip, zoomed
+    in on that track, shaded mango. Do the same beside some talking on a song. Click the strip and the shade goes.

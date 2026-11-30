@@ -75,6 +75,11 @@ function drawWave(canvas, job, playhead, focusCut) {
     for (const tr of job.tracks) if (t >= tr.start && t < tr.end) return tr;
     return job.tracks[job.tracks.length - 1];
   };
+  if (LA.highlight) {                       // "See in timeline": the stretch shaded mango behind the shape
+    const [a, b] = LA.highlight;
+    g.fillStyle = "rgba(255, 209, 0, .42)";
+    g.fillRect(Math.max(0, xOf(a)), 0, Math.min(width, xOf(b)) - Math.max(0, xOf(a)), height - 14);
+  }
   // The finer shape when it covers the view, else the whole-show shape stretched.
   const f = LA.fine;
   const fine = !v.whole && f && f.key === dur && f.from <= v.start + 1e-6 && f.to >= v.end - 1e-6;

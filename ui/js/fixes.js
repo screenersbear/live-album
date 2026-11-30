@@ -17,10 +17,14 @@ function talkLine(job, i, where) {
   const said = where === "end"
     ? `${clock(to - from)} of talking on the end, from ${clock(from)}`
     : `${clock(to - from)} of talking at the start, up to ${clock(to)}`;
-  const hear = el("button", { class: "ring small", type: "button" }, icon("play", "fill"), "Hear the talk");
-  hear.addEventListener("click", () => Player.play(hear, from, Math.min(30, to - from), `Playing the talking on ${short(t)}`));
+  const key = `talk:${t.id}:${where}`;
+  const hear = playButton(key, "Hear the talk");
+  hear.addEventListener("click", () => ShowPlay.toggleFor(key, from, to, `Playing the talking on ${short(t)}`));
+  const look = el("button", { class: "ring small", type: "button", title: "Scroll up to the strip, zoomed in on the talking" },
+    icon("zoom"), "See in timeline");
+  look.addEventListener("click", () => { flash(look); seeInTimeline(job, from, to, [from, to], `The talking on ${short(t)}`); });
   const other = job.tracks[where === "end" ? i + 1 : i - 1];
-  const buttons = [hear];
+  const buttons = [hear, look];
   if (other) {
     const move = el("button", { class: "ring small talk-move", type: "button" },
       where === "end" ? null : icon("back"), `Move onto ${short(other)}`, where === "end" ? icon("next") : null);
@@ -68,8 +72,8 @@ function joinLine(job, i) {
    setlist in, its title moves on to the next song. */
 function talkyLine(job, i) {
   const t = job.tracks[i];
-  const hear = el("button", { class: "ring small", type: "button" }, icon("play", "fill"), "Hear it");
-  hear.addEventListener("click", () => Player.play(hear, t.start, Math.min(12, t.end - t.start), `Playing track ${t.number}`));
+  const hear = playButton(`track:${t.id}`, "Hear it");
+  hear.addEventListener("click", () => ShowPlay.toggleFor(`track:${t.id}`, t.start, t.end, `Playing ${named(t)}`));
   const fix = el("button", { class: "ring small", type: "button" }, icon("talk"), "Make it Speech");
   const moves = t.title_from === "setlist";
   fix.addEventListener("click", () => edit(fix, { do: "type", id: t.id, type: "banter", label: "" },
@@ -79,4 +83,30 @@ function talkyLine(job, i) {
       el("span", {}, moves ? "Sounds more like talking. Make it Speech and its title moves to the next song."
         : "Sounds more like talking than a song.")),
     el("div", { class: "btn-row" }, hear, fix));
+}
+
+/* A play button that knows what it plays (`key`), so it shows Stop while that is playing, even after the list redraws. */
+function playButton(key, words, attrs) {
+  const extra = (attrs && attrs.class) || "";
+  const mine = ShowPlay.playing() && ShowPlay.key === key;
+  return el("button", { type: "button", ...attrs, class: `ring small ${extra}${mine ? " pressed" : ""}`, "data-play": key,
+    "data-words": words }, icon("play", "fill"), words ? el("span", { class: "play-words" }, mine ? "Stop" : words) : null);
+}
+
+/* "See in timeline": up to the strip, zoomed to this stretch, with it shaded in mango until the strip is clicked.
+   His ask, Nov 30: "a 'see in timeline' option ... to see where a clip lands". */
+function seeInTimeline(job, a, b, shade, said) {
+  const pad = Math.max(2, (b - a) * 0.08);
+  LA.highlight = shade || (b - a > 9 ? [a, b] : null);
+  LA.playhead = a;
+  setWaveView(job, a - pad, b - a + 2 * pad);
+  document.querySelector(".wave")?.scrollIntoView({ block: "center", behavior: "smooth" });
+  stamp(`${said} on the strip`);
+}
+
+function seeLink(job, a, b, what) {
+  const link = el("button", { class: "text-link see-link", type: "button", title: `Scroll up to the strip, zoomed in on ${what}` },
+    "See in timeline");
+  link.addEventListener("click", () => seeInTimeline(job, a, b, [a, b], what[0].toUpperCase() + what.slice(1)));
+  return link;
 }

@@ -98,6 +98,34 @@ def main(show, out):
             page.wait_for_function("!ShowPlay.playing() && LA.playhead > 54")
             print("LISTEN HERE STOPPED AT", page.evaluate("LA.playhead"))
 
+            # A track's play button plays the whole track, past a 20 s piece, and says Stop; pressed again it stops.
+            k = page.evaluate("LA.job.tracks.reduce((b, t, i, a) => t.type === 'song' && (b < 0 || t.end - t.start > a[b].end - a[b].start) ? i : b, -1)")
+            row = page.locator(".tracks .track").nth(k)
+            row.locator("[data-play^='track:']").first.click()
+            page.wait_for_function(f"ShowPlay.key === 'track:' + LA.job.tracks[{k}].id && "
+                                   f"ShowPlay.now() > Math.min(LA.job.tracks[{k}].start + 26, LA.job.tracks[{k}].end - 3)", timeout=60000)
+            row.scroll_into_view_if_needed()
+            page.wait_for_timeout(200)
+            y = page.evaluate("window.scrollY")
+            a = row.bounding_box()
+            page.screenshot(path=str(out / "50-whole-track-plays.png"), full_page=True,
+                            clip={"x": 0, "y": a["y"] + y - 20, "width": 1320, "height": a["height"] + 40})
+            print("TRACK PLAYING AT", page.evaluate("ShowPlay.now()"), "OF", page.evaluate(f"LA.job.tracks[{k}].end"),
+                  "BUTTON", row.locator("[data-play^='track:'] .play-words").all_text_contents())
+            row.locator("[data-play^='track:']").first.click()
+            page.wait_for_function("!ShowPlay.playing()")
+
+            # See in timeline under a track's title: up to the strip, zoomed in on it, shaded mango.
+            row.locator(".see-link").click()
+            page.wait_for_function(f"LA.waveView && LA.highlight && LA.highlight[0] === LA.job.tracks[{k}].start")
+            page.wait_for_timeout(900)
+            strip = page.locator(".wave").bounding_box()
+            y = page.evaluate("window.scrollY")
+            page.screenshot(path=str(out / "51-see-in-timeline.png"), full_page=True,
+                            clip={"x": 0, "y": strip["y"] + y - 20, "width": 1320, "height": strip["height"] + 110})
+            print("SEE IN TIMELINE", page.evaluate("[LA.waveView.start, LA.waveView.end, LA.highlight]"))
+            page.evaluate("LA.highlight = null; setWaveView(LA.job, 0, LA.job.duration)")
+
             # Drag cut 2's arrowhead along the strip: the time shows while dragging, the list and Undo follow.
             page.evaluate("window.scrollTo(0, 0)")
             box2 = page.locator(".wave").bounding_box()

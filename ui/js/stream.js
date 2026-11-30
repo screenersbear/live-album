@@ -1,8 +1,9 @@
 /* "Listen here" on the strip: plays on from the spot until he stops it (the button, or the space bar), with a line
    running across the strip. The show is fetched 20 s at a time and each piece is laid end to end on the sound
-   card's own clock, so there's no gap between them. His words, Nov 30: "it doesnt play long and keeps stopping
-   after a few seconds so you can't hear the whole thing". */
-const ShowPlay = { ctx: null, run: 0, at: null, nodes: [], t0: 0, from: 0 };
+   card's own clock, so there's no gap between them. A track's play button plays the whole track the same way.
+   His words, Nov 30: "it doesnt play long and keeps stopping after a few seconds so you can't hear the whole
+   thing", and "playing a song ... also doesnt play the whole song when I want it to". */
+const ShowPlay = { ctx: null, run: 0, at: null, nodes: [], t0: 0, from: 0, until: null, key: "" };
 const SHOW_PIECE = 20;            // seconds per piece fetched (the engine gives at most 30 at a time)
 
 ShowPlay.playing = () => ShowPlay.at != null;
@@ -12,10 +13,15 @@ ShowPlay.now = function () {
   return Math.max(ShowPlay.from, ShowPlay.from + (ShowPlay.ctx.currentTime - ShowPlay.t0));
 };
 
-ShowPlay.start = async function (from) {
+/* Play from `from` on, to `until` (the end of a track) or the end of the show. `key` names what asked for it, so
+   its button shows Stop and a second press stops it. */
+ShowPlay.start = async function (from, until, key, label) {
   Player.stop();                                   // also stops anything this was playing
   const job = LA.job;
   if (!job) return;
+  ShowPlay.until = until != null ? Math.min(until, job.duration) : null;
+  ShowPlay.key = key || "here";
+  const end = ShowPlay.until != null ? ShowPlay.until : job.duration;
   const ctx = ShowPlay.ctx || (ShowPlay.ctx = new (window.AudioContext || window.webkitAudioContext)());
   await ctx.resume();
   const run = ++ShowPlay.run;
@@ -23,15 +29,15 @@ ShowPlay.start = async function (from) {
   ShowPlay.t0 = ctx.currentTime + 0.25;            // a moment for the first piece to arrive
   ShowPlay.at = ShowPlay.from;
   showButton();
-  stamp(`Playing from ${clock(ShowPlay.from)}. Space stops it.`);
+  stamp(label || `Playing from ${clock(ShowPlay.from)}. Space stops it.`);
   requestAnimationFrame(showTick);
-  for (let n = 0; ShowPlay.from + n * SHOW_PIECE < job.duration; n++) {
+  for (let n = 0; ShowPlay.from + n * SHOW_PIECE < end; n++) {
     while (run === ShowPlay.run && ctx.currentTime < ShowPlay.t0 + (n - 2) * SHOW_PIECE) await pause(300);   // two ahead
     if (run !== ShowPlay.run) return;
-    const start = ShowPlay.from + n * SHOW_PIECE;
+    const start = ShowPlay.from + n * SHOW_PIECE, piece = Math.min(SHOW_PIECE, end - start);
     let sound;
     try {
-      const res = await fetch(media("/media/listen", { from: start.toFixed(3), for: SHOW_PIECE.toFixed(2) }));
+      const res = await fetch(media("/media/listen", { from: start.toFixed(3), for: Math.max(0.5, piece).toFixed(3) }));
       if (!res.ok) throw new Error();
       sound = await ctx.decodeAudioData(await res.arrayBuffer());
     } catch (err) {
@@ -66,27 +72,36 @@ ShowPlay.toggle = function () {
   else ShowPlay.start(LA.playhead != null ? LA.playhead : 0);
 };
 
+/* A row's play button: plays its whole stretch; pressed again (or Space) it stops. */
+ShowPlay.toggleFor = function (key, from, until, label) {
+  if (ShowPlay.playing() && ShowPlay.key === key) { ShowPlay.stop(); stamp("Stopped"); return; }
+  ShowPlay.start(from, until, key, label);
+};
+
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
 function showButton() {
-  const b = document.getElementById("listen-here");
-  if (!b) return;
-  b.classList.toggle("pressed", ShowPlay.playing());
-  b.querySelector("span").textContent = ShowPlay.playing() ? "Stop" : "Listen here";
-  b.disabled = false;
+  const on = ShowPlay.playing();
+  document.querySelectorAll("[data-play]").forEach((b) => {
+    const mine = on && b.dataset.play === ShowPlay.key;
+    b.classList.toggle("pressed", mine);
+    const words = b.querySelector(".play-words");
+    if (words) words.textContent = mine ? "Stop" : b.dataset.words;
+  });
 }
 
 /* The running line: where it's playing now, drawn on the strip; a zoomed-in strip moves along to keep it in view. */
 function showTick() {
   if (!ShowPlay.playing() || !LA.job) return;
   const now = ShowPlay.now();
-  if (now >= LA.job.duration) { ShowPlay.stop(); return; }
+  if (now >= (ShowPlay.until != null ? ShowPlay.until : LA.job.duration)) { ShowPlay.stop(); return; }
   ShowPlay.at = now;
   const v = waveView(LA.job);
   if (!v.whole && (now > v.end || now < v.start)) setWaveView(LA.job, now - (v.end - v.start) * 0.1, v.end - v.start);
   else redrawWave();
   const said = document.getElementById("spot-said");
   if (said) said.textContent = `Playing ${clock(now)}`;
+  showButton();
   requestAnimationFrame(showTick);
 }
 

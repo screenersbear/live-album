@@ -30,3 +30,7 @@
 .choose-row input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--green); margin: 0; }
 .choose-row .field { width: 76px; min-height: 40px; padding: 4px 8px; text-align: center; }
 .talk-choices .hint { margin: 4px 0 0; font-size: 13px; }
+
+/* "See in timeline" under a track's title: a quiet text link, still a 24 px target. */
+.from .see-link { font-size: 11px; padding: 4px 0; color: var(--green); border-bottom: 1px solid transparent; }
+.from .see-link:hover { border-bottom-color: var(--green); }

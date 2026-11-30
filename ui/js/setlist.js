@@ -27,14 +27,11 @@ function cutRow(job, i) {
   const hear = el("button", { class: "ring small hear-cut", type: "button", title: "Plays 4 s either side, in a box that shows it" },
     icon("play", "fill"), `Hear where ${short(job.tracks[i - 1])} ends and ${short(t)} starts`);
   hear.addEventListener("click", () => { LA.focusCut = i; redrawWave(); Listen.open({ kind: "cut", i }); });
-  const look = el("button", { class: "ring small", type: "button", title: "Zoom the strip in on this cut" }, icon("zoom"), "Show on the strip");
+  const look = el("button", { class: "ring small", type: "button", title: "Scroll up to the strip, zoomed in on this cut" }, icon("zoom"), "See in timeline");
   look.addEventListener("click", () => {
     flash(look);
     LA.focusCut = i;
-    LA.playhead = t.start;
-    setWaveView(job, t.start - 4, 8);
-    document.querySelector(".wave")?.scrollIntoView({ block: "center", behavior: "smooth" });
-    stamp(`Zoomed in on cut ${i}, 4 s either side`);
+    seeInTimeline(job, t.start - 4, t.start + 4, null, `Cut ${i}, 4 s either side`);
   });
   // Joining lives on the tracks ("Join onto ..."), which say which name stays: one way to join, not two.
   return el("div", { class: "cut" },
@@ -62,16 +59,16 @@ function trackRow(job, i) {
   const titleFrom = { page: "Title from the video's page", typed: "Your title", setlist: "From your setlist", default: "" }[t.title_from] || "";
   const boxOff = job.cut_talk && t.keep === false && (t.talk_off || t.talk_split);   // left off by "Cut out the talking"
   const from = [titleFrom, boxOff ? "Left off: Cut out the talking is ticked" : ""].filter(Boolean).join(" · ");
-  const play = el("button", { class: "ring small icon-only", type: "button", "aria-label": `Hear the start of track ${t.number}`,
-    title: `Hear the start of track ${t.number}` }, icon("play", "fill"));
-  play.addEventListener("click", () => Player.play(play, t.start, Math.min(10, t.end - t.start), `Playing the start of track ${t.number}`));
+  const play = playButton(`track:${t.id}`, "", { class: "icon-only", "aria-label": `Play track ${t.number}, start to end`,
+    title: `Play track ${t.number}, start to end. Press again or Space to stop.` });
+  play.addEventListener("click", () => ShowPlay.toggleFor(`track:${t.id}`, t.start, t.end, `Playing ${named(t)}. Space stops it.`));
   const keep = el("input", { type: "checkbox", checked: t.keep !== false });
   keep.addEventListener("change", () => edit(null, { do: "keep", id: t.id, keep: keep.checked },
     keep.checked ? `Track ${t.number} will be pressed` : `Track ${t.number} left off the album`));
   const row = el("div", { class: "track" + (t.keep === false ? " off" : "") },
     el("span", { class: "num" }, String(t.number).padStart(2, "0")),
     el("label", { class: "kind" }, icon(TYPE_ICONS[t.type]), select),
-    el("div", {}, title, from ? el("span", { class: "from" }, from) : null),
+    el("div", {}, title, el("span", { class: "from" }, from ? from + " · " : "", seeLink(job, t.start, t.end, `track ${t.number}`))),
     el("span", { class: "times mono" }, `${clock(t.start)}–${clock(t.end)}`),
     play,
     el("label", { class: "keep" }, keep, "Keep"));
@@ -180,14 +177,13 @@ function setlistScreen(job) {
   const canvas = el("canvas", { class: "wave", "aria-label": "The show. Click to choose a spot; drag to move along when zoomed in." });
   const at = el("span", { class: "mono soft", id: "spot-said" },
     LA.playhead != null ? `Spot: ${clock(LA.playhead, true)}` : "Click the strip to choose a spot");
-  const hear = el("button", { class: "ring small" + (ShowPlay.playing() ? " pressed" : ""), type: "button", id: "listen-here",
-    title: "Plays on from the spot until you stop it (space bar too)" },
-    icon("play", "fill"), el("span", {}, ShowPlay.playing() ? "Stop" : "Listen here"));
+  const hear = playButton("here", "Listen here", { id: "listen-here", title: "Plays on from the spot until you stop it (space bar too)" });
   hear.addEventListener("click", () => ShowPlay.toggle());
   const add = el("button", { class: "ring small", type: "button", disabled: LA.playhead == null }, icon("plus"), "Add a cut here");
   add.addEventListener("click", () => edit(add, { do: "add", seconds: LA.playhead }, `Added a cut at ${clock(LA.playhead, true)}`));
   const zoom = waveZoom(canvas, job, (e) => {
     LA.playhead = waveTime(canvas, e, job);
+    LA.highlight = null;
     redrawWave();
     at.textContent = `Spot: ${clock(LA.playhead, true)}`;
     add.disabled = false;

@@ -19,12 +19,12 @@ JS = UI / "js"
 def test_every_listen_says_what_it_plays_and_the_cut_opens_the_box():
     rows = (JS / "setlist.js").read_text() + (JS / "fixes.js").read_text()
     assert "Listen to the cut" not in rows and '"Listen")' not in rows
-    for words in ("Hear where ${short(", "Hear the talk", "Hear it", "Hear the start of track"):
+    for words in ("Hear where ${short(", "Hear the talk", "Hear it", "Play track ${t.number}, start to end"):
         assert words in rows
     assert rows.count("Listen.open(") == 1 and 'Listen.open({ kind: "cut"' in rows
     fixes = (JS / "fixes.js").read_text()
     talk = fixes.split("function talkLine")[1].split("function joinLine")[0]
-    assert "Player.play(" in talk and "move_talk" in talk and "split_talk" in talk     # the talk stays in its row
+    assert "ShowPlay.toggleFor(" in talk and "move_talk" in talk and "split_talk" in talk     # the talk stays in its row
 
 
 def test_one_way_to_join():
@@ -66,7 +66,7 @@ def test_listen_here_plays_on_until_stopped():
     stream, setlist = (JS / "stream.js").read_text(), (JS / "setlist.js").read_text()
     assert "ShowPlay.toggle()" in setlist and "Player.play(hear, LA.playhead, 10" not in setlist
     assert "node.start(ShowPlay.t0 + n * SHOW_PIECE)" in stream            # pieces laid end to end, no gap
-    assert "for (let n = 0; ShowPlay.from + n * SHOW_PIECE < job.duration" in stream   # on to the end of the show
+    assert "ShowPlay.from + n * SHOW_PIECE < end" in stream and "job.duration;" in stream   # on to the end of the show
     assert 'e.code !== "Space"' in stream
     assert "ShowPlay.now()" in (JS / "wave.js").read_text()                # the running line on the strip
     assert "ShowPlay.stop()" in (JS / "api.js").read_text()                # one thing plays at a time
@@ -79,3 +79,22 @@ def test_a_cuts_arrowhead_drags_the_cut():
     assert 'edit(null, { do: "move", index: i, seconds: moved.t }' in wave            # through edit, so Undo has it
     assert 'Listen.open({ kind: "cut", i })' in wave                                  # a plain click hears it
     assert "LA.dragCut" in wave and "tag(g, `Cut ${i} · ${clock(at, true)}`" in wave   # the time while dragging
+
+
+def test_every_play_on_the_list_plays_to_the_end_unless_stopped():
+    rows = (JS / "setlist.js").read_text() + (JS / "fixes.js").read_text()
+    assert "Player.play(" not in rows                               # the short, capped player is only the cut box now
+    assert "Math.min(10" not in rows and "Math.min(12" not in rows and "Math.min(30" not in rows
+    assert rows.count("ShowPlay.toggleFor(") >= 3                    # track, Hear it, Hear the talk
+    stream = (JS / "stream.js").read_text()
+    assert "ShowPlay.until" in stream and "ShowPlay.toggleFor" in stream and "data-play" in stream
+
+
+def test_see_in_timeline_on_every_track_and_its_talk():
+    setlist, fixes, wave = ((JS / f).read_text() for f in ("setlist.js", "fixes.js", "wave.js"))
+    assert "seeLink(job, t.start, t.end" in setlist                  # under each track's title
+    assert "seeInTimeline(job, from, to" in fixes                   # beside the talk
+    assert '"See in timeline"' in setlist and "Zoom here" not in setlist and "Show on the strip" not in setlist
+    see = fixes.split("function seeInTimeline")[1]
+    assert "setWaveView" in see and "scrollIntoView" in see and "LA.highlight" in see
+    assert "LA.highlight" in wave and "255, 209, 0" in wave         # the stretch shaded mango on the strip
