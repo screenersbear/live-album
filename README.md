@@ -50,6 +50,10 @@ rings out in full and the next song doesn't open on stray claps. The sound model
 so a stretch where the singer talks over the band noodling is taken as talk, not a song: under a minute it rides on
 the end of the song before, longer it gets its own Speech track.
 
+**It learns from your fixes.** When you keep fixing the same thing (cuts moved the same way, songs joined across
+a short break, songs turned into Speech, talk moved onto the next song), new shows start that way, once you've done
+it a few times. Settings lists what it learned in plain words, with "Forget what it learned". It's kept on the Mac.
+
 **Joining, and talk that rides on a song.** Every track has buttons for the track before and the track after that
 name it; when one of them is a song and the other isn't, the song keeps its name and the speech or applause rides on
 it. The buttons name the track they join ("Join onto 4. Night Drive", or "Add 5. Speech 2

@@ -15,7 +15,7 @@ from pathlib import Path
 
 from .problems import Plain, words_for
 from . import reflow, setlist_import
-from . import album, analyze, cover, edits, export, fades, fetch, projects, joins, level, probe, quality, settings, setlist, tags, thermal, verify
+from . import album, analyze, cover, edits, export, fades, fetch, habits, projects, joins, level, probe, quality, settings, setlist, tags, thermal, verify
 
 STAGE_WORDS = {
     "read": "Reading the link",
@@ -152,17 +152,22 @@ class Job:
                 self.meta = _joined_meta([m for _, m in parts], self.joins, self.playlist if self.choice == "one" else None)
                 path = parts[0][0]
             self.album = album.guess(self.meta)
-            chosen = settings.load()
+            chosen = {**settings.load(), **habits.settings_for()}   # with what it learned from his fixes
             typed = self._typed_setlist()
             if typed:
                 self.meta = {**self.meta, "setlist_songs": list(typed["songs"])}
             self.data = analyze.analyze(path, self.meta, self.work, chosen, self._report, self.stopped,
                                         self._cool, joined)
+            learned = "" if self.restore else habits.apply(self.data)
             if typed:                                 # titles in order, as if pasted on the setlist screen
                 reflow.remember_first(self.data)
                 said = setlist_import.apply(self.data, self.album, typed)
                 self.data["setlist_titles"] = list(typed["songs"])
                 self.setlist_note = " ".join(filter(None, [self.data.get("fit_note"), said]))
+            elif self.data.get("fit_note"):           # what it worked out on its own (talk over the band…)
+                self.setlist_note = self.data["fit_note"]
+            if learned:
+                self.setlist_note = " ".join(filter(None, [self.setlist_note, learned]))
             if chosen["cut_talk"]:                    # his choice before it listened; the box is still there to untick
                 edits.cut_talk(self.data, True)
             fades.start(self.data, chosen)            # the album fades in and out when it's more than one song
@@ -307,6 +312,10 @@ class Job:
                 edits.talk_stays_off(self.data)       # a track made Speech while the box is ticked stays off too
             if reflow.song_ids(self.data) != songs or what in ("split_back", "reset"):
                 self.setlist_note = reflow.place_titles(self.data) or self.setlist_note   # titles move along
+            try:
+                habits.record(self.data, change, before["tracks"])     # learning never gets in the way of a fix
+            except Exception as error:
+                print(f"habits: {error}", file=sys.stderr)
             self._done(before, words)
 
     # Undo and redo ---------------------------------------------------------

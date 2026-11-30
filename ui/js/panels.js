@@ -50,7 +50,7 @@ function brainPanel(view) {
 function settingsPanel(s) {
   const save = async (button, change, said) => {
     const out = await act(button, () => api("/api/settings", change), said);
-    if (out) document.getElementById("panel-body").replaceChildren(settingsPanel({ ...out, mac: s.mac }));
+    if (out) document.getElementById("panel-body").replaceChildren(settingsPanel({ ...s, ...out }));
   };
   const where = el("button", { class: "ring small", type: "button", disabled: !s.mac }, "Change");
   where.addEventListener("click", async () => {
@@ -88,5 +88,22 @@ function settingsPanel(s) {
     number("banter_min", "Applause or silence gets its own track after", "Seconds of crowd or quiet between songs before it becomes a track."),
     number("min_song", "Shortest song", "Seconds of music before it counts as a song."),
     el("div", { class: "set-row" }, el("b", {}, "Press speech and audience tracks"),
-      el("div", { class: "two" }, el("span", { class: "note" }, "You can still untick any track on the setlist."), keep)));
+      el("div", { class: "two" }, el("span", { class: "note" }, "You can still untick any track on the setlist."), keep)),
+    learnedRow(s));
+}
+
+/* What it learned from his fixes, used on new shows (habits.py), and a way to start again. */
+function learnedRow(s) {
+  const lines = s.habits || [];
+  const forget = el("button", { class: "ring small", type: "button", id: "forget-habits", disabled: !lines.length },
+    "Forget what it learned");
+  forget.addEventListener("click", async () => {
+    const out = await act(forget, () => api("/api/habits", { forget: true }), "It will learn from your fixes again");
+    if (out) document.getElementById("panel-body").replaceChildren(settingsPanel({ ...s, habits: out.habits }));
+  });
+  return el("div", { class: "set-row learned" }, el("b", {}, "Learned from your fixes"),
+    el("div", {},
+      lines.length ? el("ul", { class: "note" }, lines.map((l) => el("li", {}, l)))
+        : el("span", { class: "note" }, "Nothing yet. After a few fixes of the same kind, new shows start that way."),
+      el("span", { class: "note" }, " Kept on this Mac only."), forget));
 }
