@@ -12,6 +12,7 @@ DEFAULTS = {
     "cut_talk": False,       # start each show with "Cut out the talking" ticked (chosen before it listens)
     "album_fade_in": 2.0,    # seconds the first track fades in, on a show of more than one song (0 is off)
     "album_fade_out": 5.0,   # seconds the last track fades out, likewise
+    "level": "off",          # the level choice each show starts with (chosen before it listens; the sleeve can change it)
     "seen_intro": False,     # the first-run overview has been read (it ends by choosing where albums go)
 }
 
@@ -33,7 +34,7 @@ def load():
 def save(changes):
     current = load()
     for key, value in changes.items():
-        if key not in DEFAULTS:
+        if key not in DEFAULTS or (key == "level" and value not in ("off", "raise", "limit")):
             continue
         if isinstance(DEFAULTS[key], bool):
             value = bool(value)

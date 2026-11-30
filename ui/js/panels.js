@@ -5,13 +5,15 @@ async function openPanel(kind) {
   LA.panel = kind;
   document.getElementById("open-settings").classList.toggle("on", kind === "settings");
   document.getElementById("open-brain").classList.toggle("on", kind === "brain");
-  document.getElementById("panel-title").textContent = kind === "brain" ? "For the brain" : "Settings";
+  document.getElementById("open-shows").classList.toggle("on", kind === "shows");
+  document.getElementById("panel-title").textContent = { brain: "For the brain", shows: "Your shows" }[kind] || "Settings";
   const body = document.getElementById("panel-body");
   body.replaceChildren(el("p", { class: "soft" }, "Loading"));
   panel.hidden = false;
   document.body.classList.add("with-panel");
   try {
-    body.replaceChildren(kind === "brain" ? brainPanel(await api("/api/brain")) : settingsPanel(await api("/api/settings")));
+    body.replaceChildren(kind === "brain" ? brainPanel(await api("/api/brain"))
+      : kind === "shows" ? showsPanel(await api("/api/projects")) : settingsPanel(await api("/api/settings")));
   } catch (err) { body.replaceChildren(el("p", { class: "problem" }, err.message)); }
 }
 
