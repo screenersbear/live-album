@@ -31,6 +31,21 @@
 The Swift shell (`mac/LiveAlbum.swift`) starts the engine, reads its one-time address and shows the screens
 in a web view. Every request carries a secret token, and the server only listens on this Mac.
 
+**Its own window (windowed mode, Starky 2026-11-29).** Out of full screen the Mac draws no frame: the window is
+frameless and see-through, and a frame page (`ui/frame.*`) behind the app's page draws a 4 px print-green edge and a
+28 px green bar: the four ring buttons (close, hide, compact, full screen; hover words), the name on a mango sticker
+like the one on a sleeve's shrink wrap, and at the right how the show stands ("7 songs · 3 talks", or what it is
+doing). The page inside is untouched. Smaller than 908 by 676 (the page's own smallest with the frame round it,
+`mac/window/Rules.swift`) the window is the small form: the worn green sleeve alone, LIVE ALBUM big, the mango record
+sliding out of its right side as the work goes, a mango bar that never starts empty and one line of what's left
+("Splitting · 2 to go", `ui/frame_words.js`). It takes a dropped show or a pasted link and shows the work; the line
+opens the normal window, where titles, tags and the cover are named. The compact button (an arrow dropping into a
+small box) jumps there and back, each form keeping its own size and place. Full screen is the Mac's own, with no
+frame; the bar waits in the Mac's title bar and comes down with the menu bar. The Window menu has the same three
+(Minimise ⌘M, Small Window ⌥⌘S, Full Screen ⌃⌘F). Checks: `tests/test_frame_window.py` (the frame page) and
+`scripts/window-check.sh` (the real window on a Mac: nothing under the buttons, shrink and grow, compact there and
+back, no frame in full screen).
+
 Screens: drop a show (or its parts), a playlist's one-or-each question, listening, setlist (waveform, cuts, tracks), sleeve (titles, tags, cover, formats),
 pressing, pressed (with the quality check), plus Settings and For the brain panels.
 

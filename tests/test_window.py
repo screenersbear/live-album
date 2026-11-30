@@ -110,7 +110,7 @@ def test_a_pasted_setlist_names_the_songs_and_fills_the_sleeve(window):
     source, truth = show("club", 7, "pcm")
     page.evaluate("s => startWith(s)", str(source))
     page.wait_for_selector(".tracks", timeout=600000)
-    page.get_by_role("button", name="Next: the sleeve").first.click()
+    # The setlist is pasted on the naming screen itself (since 4a3a086), before the sleeve.
     page.locator("#import-setlist").click()
     page.wait_for_selector("#setlist-text")
     songs = [f"Song number {k + 1}" for k in range(len(truth))]
@@ -119,7 +119,6 @@ def test_a_pasted_setlist_names_the_songs_and_fills_the_sleeve(window):
     page.wait_for_selector("#setlist-said")
     said = page.inner_text("#setlist-said")
     assert "placed from the setlist" in said or "Setlist has" in said
-    page.get_by_role("button", name="Back to the setlist").first.click()
     page.wait_for_selector(".tracks")
     titles = page.eval_on_selector_all(".tracks input", "xs => xs.map(x => x.value)")
     assert "Song number 1" in titles

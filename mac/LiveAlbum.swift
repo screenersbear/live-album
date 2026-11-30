@@ -1,6 +1,6 @@
-// Live Album's Mac window. It starts the engine (Python, on this Mac only), shows its page,
-// and passes files or links dropped on the window to that page.
-// Built by Setup.command with: swiftc LiveAlbum.swift -framework AppKit -framework WebKit
+// Live Album's Mac window. It starts the engine (Python, on this Mac only), shows its page in the record-sleeve
+// window (mac/window/), and passes files or links dropped on the window to that page.
+// Built by Setup.command with: swiftc -parse-as-library LiveAlbum.swift window/*.swift -framework AppKit -framework WebKit
 import AppKit
 import WebKit
 
@@ -8,79 +8,15 @@ let support = FileManager.default.homeDirectoryForCurrentUser
     .appendingPathComponent("Library/Application Support/Live Album")
 let python = support.appendingPathComponent("venv/bin/python3")
 let resources = Bundle.main.resourceURL!
-let paper = NSColor(srgbRed: 0.98, green: 0.98, blue: 0.97, alpha: 1)
-
-// A web view that takes a video or sound file from Finder, or a link dragged from a browser.
-final class DropWebView: WKWebView {
-    override init(frame: CGRect, configuration: WKWebViewConfiguration) {
-        super.init(frame: frame, configuration: configuration)
-        registerForDraggedTypes([.fileURL, .URL, .string])
-    }
-    required init?(coder: NSCoder) { fatalError("not used") }
-
-    /// Every file (not folders) or link being dropped, in the order Finder gives them. Several = parts of one show.
-    private func dropped(_ info: NSDraggingInfo) -> [String] {
-        let board = info.draggingPasteboard
-        let files = (board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
-        let paths = files.compactMap { file -> String? in
-            var isDir: ObjCBool = false
-            FileManager.default.fileExists(atPath: file.path, isDirectory: &isDir)
-            return isDir.boolValue ? nil : file.path
-        }
-        if !paths.isEmpty { return paths.sorted { $0.localizedStandardCompare($1) == .orderedAscending } }
-        if let links = board.readObjects(forClasses: [NSURL.self], options: nil) as? [URL] {
-            let web = links.filter { $0.scheme == "https" || $0.scheme == "http" }.map { $0.absoluteString }
-            if !web.isEmpty { return web }
-        }
-        if let text = board.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines) {
-            let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
-            let web = lines.filter { $0.hasPrefix("http") }
-            if !web.isEmpty { return web }
-        }
-        return []
-    }
-
-    private func zone(_ on: Bool) {
-        let js = "var z=document.getElementById('drop-zone'); if (z) z.classList.\(on ? "add" : "remove")('over')"
-        evaluateJavaScript(js)
-    }
-
-    override func draggingEntered(_ info: NSDraggingInfo) -> NSDragOperation {
-        let ok = !dropped(info).isEmpty
-        zone(ok)
-        return ok ? .copy : []
-    }
-    override func draggingUpdated(_ info: NSDraggingInfo) -> NSDragOperation { dropped(info).isEmpty ? [] : .copy }
-    override func draggingExited(_ info: NSDraggingInfo?) { zone(false) }
-    override func performDragOperation(_ info: NSDraggingInfo) -> Bool {
-        let what = dropped(info)
-        guard !what.isEmpty,
-              let data = try? JSONSerialization.data(withJSONObject: what),
-              let json = String(data: data, encoding: .utf8) else { return false }
-        zone(false)
-        evaluateJavaScript("window.liveAlbumDrop(\(json))")
-        return true
-    }
-}
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    var window: NSWindow!
-    var web: DropWebView!
+    var wrap: WrapController!
+    var web: DropWebView { wrap.page }
     var engine: Process?
 
     func applicationDidFinishLaunching(_ note: Notification) {
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 860),
-                          styleMask: [.titled, .closable, .miniaturizable, .resizable],
-                          backing: .buffered, defer: false)
-        window.title = "Live Album"
-        window.backgroundColor = paper
-        window.minSize = NSSize(width: 900, height: 640)
-        window.setFrameAutosaveName("LiveAlbumWindow")
-        web = DropWebView(frame: .zero, configuration: WKWebViewConfiguration())
-        web.setValue(false, forKey: "drawsBackground")
-        window.contentView = web
-        window.center()
-        window.makeKeyAndOrderFront(nil)
+        wrap = WrapController()
+        wrap.show()
         makeMenu()
         startEngine()
     }
@@ -108,7 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let line = buffer.split(separator: "\n").first(where: { $0.hasPrefix("READY ") }),
                   let url = URL(string: String(line.dropFirst(6))) else { return }
             handle.readabilityHandler = nil
-            DispatchQueue.main.async { self?.web.load(URLRequest(url: url)) }
+            DispatchQueue.main.async { self?.wrap.load(url) }
         }
         do { try process.run(); engine = process } catch { needsSetup() }
     }
@@ -127,6 +63,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // Undo and Redo go to the page: inside a text box it undoes the typing, elsewhere the last fix to the setlist.
     @objc func undoEdit() { web.evaluateJavaScript("window.liveAlbumMenu('undo')") }
     @objc func redoEdit() { web.evaluateJavaScript("window.liveAlbumMenu('redo')") }
+
+    // The window has no buttons of the Mac's own, so its own four are in the Window menu too, with their keys:
+    // in full screen, where the frame is gone, the menu is the way out.
+    @objc func hideWindow(_ sender: Any?) { wrap.hide() }
+    @objc func smallWindow(_ sender: Any?) { wrap.compact() }
+    @objc func fullScreen(_ sender: Any?) { wrap.fullScreen() }
 
     func makeMenu() {
         let main = NSMenu()
@@ -158,6 +100,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
         edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         editItem.submenu = edit
+        let windowItem = NSMenuItem()
+        main.addItem(windowItem)
+        let windowMenu = NSMenu(title: "Window")
+        windowMenu.addItem(withTitle: "Minimise", action: #selector(hideWindow(_:)), keyEquivalent: "m").target = self
+        let small = windowMenu.addItem(withTitle: "Small Window", action: #selector(smallWindow(_:)), keyEquivalent: "s")
+        small.keyEquivalentModifierMask = [.command, .option]
+        small.target = self
+        let full = windowMenu.addItem(withTitle: "Full Screen", action: #selector(fullScreen(_:)), keyEquivalent: "f")
+        full.keyEquivalentModifierMask = [.command, .control]
+        full.target = self
+        windowItem.submenu = windowMenu
         NSApp.mainMenu = main
     }
 
@@ -166,9 +119,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ note: Notification) { engine?.terminate() }
 }
 
-let app = NSApplication.shared
-let delegate = AppDelegate()
-app.delegate = delegate
-app.setActivationPolicy(.regular)
-app.activate(ignoringOtherApps: true)
-app.run()
+@main
+enum LiveAlbumApp {
+    static func main() {
+        let app = NSApplication.shared
+        let delegate = AppDelegate()
+        app.delegate = delegate
+        app.setActivationPolicy(.regular)
+        app.activate(ignoringOtherApps: true)
+        app.run()
+    }
+}

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en" data-form="normal">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Live Album</title>
+  <link rel="stylesheet" href="frame.css">
+</head>
+<body>
+  <!-- The window's own frame (frame.js; docs/DESIGN.md, "The window"): out of full screen the Mac draws none. This
+       page sits behind the app's page: the green bar on top with its mango sticker and the edge all round, or,
+       shrunk, the small form: the sleeve with the record sliding out of it as the work goes. -->
+  <div class="wrap" id="wrap">
+    <header class="bar" id="bar">
+      <span id="bar-buttons"><span class="buttons" id="buttons"></span></span>
+      <b class="sticker">Live Album</b>
+      <span class="word" id="word"></span>
+      <span class="caps right" id="bar-words"></span>
+    </header>
+
+    <section class="small" id="small" aria-label="Live Album, small">
+      <div class="record" id="record" aria-hidden="true"></div>
+      <div class="sleeve" id="sleeve">
+        <div class="top">
+          <span class="small-buttons" id="small-buttons"></span>
+          <span class="word" id="small-word"></span>
+        </div>
+        <h1 class="display">Live<br>Album</h1>
+        <div class="foot">
+          <div class="track" id="track" hidden><span class="fill" id="fill"></span></div>
+          <button class="caps open" id="open" type="button">Drop a show or paste a link</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="frame_words.js"></script>
+  <script src="frame.js"></script>
+  <script src="frame_boot.js"></script>
+</body>
+</html>

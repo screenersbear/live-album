@@ -14,14 +14,16 @@ from pathlib import Path
 import pytest
 
 from conftest import SCRATCH, show
-from livealbum import fetch, jobs, joins, probe, settings
+from livealbum import extract, fetch, jobs, joins, probe, settings
 
 REPEAT = 3.0
 
 
 def _cut(wav, start, end, out, codec, rate):
     span = f"atrim=start_sample={round(start * 48000)}" + (f":end_sample={round(end * 48000)}" if end else "")
-    resample = f",aresample={rate}:resampler=soxr" if rate != 48000 else ""
+    # The test parts are made with soxr where this ffmpeg has it (Homebrew's doesn't), else ffmpeg's own resampler.
+    how = ":resampler=soxr" if extract.has_soxr() else ""
+    resample = f",aresample={rate}{how}" if rate != 48000 else ""
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=0x13803F:s=320x180:r=5",
                     "-i", str(wav), "-filter_complex", f"[1:a]{span},asetpts=PTS-STARTPTS{resample}[a]",
                     "-map", "0:v", "-map", "[a]", "-shortest", "-c:v", "libx264", "-preset", "ultrafast",

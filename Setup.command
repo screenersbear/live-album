@@ -48,7 +48,7 @@ PY="$(brew --prefix python@3.12)/bin/python3.12"
 next "Building the Live Album app and its icon"
 BUILD="$(mktemp -d)"
 mkdir -p "$BUILD/Live Album.app/Contents/MacOS" "$BUILD/Live Album.app/Contents/Resources"
-swiftc -O -swift-version 5 "$REPO/mac/LiveAlbum.swift" -framework AppKit -framework WebKit \
+swiftc -O -swift-version 5 -parse-as-library "$REPO/mac/LiveAlbum.swift" "$REPO"/mac/window/*.swift -framework AppKit -framework WebKit \
   -o "$BUILD/Live Album.app/Contents/MacOS/LiveAlbum"
 cp "$REPO/mac/Info.plist" "$BUILD/Live Album.app/Contents/Info.plist"
 "$SUPPORT/venv/bin/python3" "$REPO/mac/make_icon.py" "$BUILD" >/dev/null

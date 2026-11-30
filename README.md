@@ -104,6 +104,8 @@ and the app works the same.
   `python3 -m livealbum run <file or link>` makes an album with the suggested settings, no window.
 - `ui/` the screens (HTML, CSS, JavaScript), shown in the Mac window.
 - `mac/` the Swift window, menu and drag and drop.
+- `mac/window/` the window's own frame and small form (docs/DESIGN.md, "The window"); `scripts/window-check.sh`
+  checks the real window on a Mac.
 - `tests/` the three checks: cuts, quality, full run, plus the brain notes. `python3 -m pytest tests/`.
   Test shows are built from free recordings downloaded on first run. Tests pause while the Mac runs hot.
 - `docs/DESIGN.md` how it works. `docs/mac-next.md` what only a Mac can check.
