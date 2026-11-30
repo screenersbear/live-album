@@ -9,7 +9,7 @@ SUPPORT="$HOME/Library/Application Support/Live Album"
 APP="$HOME/Applications/Live Album.app"
 
 say() { printf "\n\033[1m%s\033[0m\n" "$1"; }
-step=0; total=5
+step=0; total=6
 next() { step=$((step + 1)); say "[$step of $total] $1"; }
 
 if [ "$(uname -m)" != "arm64" ]; then
@@ -44,6 +44,20 @@ PY="$(brew --prefix python@3.12)/bin/python3.12"
 [ -x "$SUPPORT/venv/bin/python3" ] || "$PY" -m venv "$SUPPORT/venv"
 "$SUPPORT/venv/bin/python3" -m pip install --upgrade pip >/dev/null
 "$SUPPORT/venv/bin/python3" -m pip install --upgrade -r "$REPO/engine/requirements.txt"
+
+next "Fetching the free speech model (about 145 MB, once; it then works offline)"
+"$SUPPORT/venv/bin/python3" -c "
+import sys; sys.path.insert(0, '$REPO/engine')
+from livealbum import words
+if not words.available():
+    print('The speech model package is missing: shows will be cut without listening to the words')
+elif words.downloaded():
+    print('Speech model already here')
+else:
+    from faster_whisper import download_model
+    download_model(words.MODEL, cache_dir=str(words.models_dir()))
+    print('Speech model ready')
+" || echo "The speech model didn't download. Live Album still works; run this again to try once more."
 
 next "Building the Live Album app and its icon"
 BUILD="$(mktemp -d)"

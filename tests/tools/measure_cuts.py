@@ -9,7 +9,8 @@ For each show, with and without the setlist typed in before it listens:
 - off by: average seconds between each cut and the ideal one (the end of the applause and thank-yous, or the
   start of a spoken intro, which belongs to the song it introduces)
 - intros: spoken intros that start the song they introduce; thanks: thank-yous left on the song before
-- titles: songs given their right title
+- titles: songs given their right title (after the setlist is put on, as the app does)
+- titles heard: songs introduced by name on stage that get that name from the words alone, with no setlist
 """
 import json
 import os
@@ -83,6 +84,16 @@ def score(data, truth):
     return out
 
 
+def _same(a, b):
+    import difflib
+    return bool(a) and difflib.SequenceMatcher(None, a.casefold(), b.casefold()).ratio() >= 0.85
+
+
+def _holding(data, song):
+    mid = (song["sound_start"] + song["sound_end"]) / 2
+    return next((t for t in data["tracks"] if _within(mid, t)), data["tracks"][-1])
+
+
 def run(layout, seed, codec, typed):
     source, _ = show(layout, seed, codec)
     truth = json.loads((source.parent / "truth.json").read_text())
@@ -93,10 +104,16 @@ def run(layout, seed, codec, typed):
     began = time.time()
     data = analyze.analyze(str(source), meta, source.parent / f"work-{'typed' if typed else 'plain'}")
     seconds = time.time() - began
+    heard = {id(t): t.get("title") if t.get("title_from") == "heard" else "" for t in data["tracks"]}
     setlist_import.apply(data, {}, {"songs": titles})     # titles in order, as the app does with either box
     data["setlist_titles"] = titles
     reflow.place_titles(data)
     row = score(data, truth)
+    said = [b for a, b in zip([{"end": 0.0}] + truth["songs"], truth["songs"])
+            if any(p["kind"] == "say" and p["start"] >= a["end"] - 0.01 and p["end"] <= b["start"] + 0.01
+                   and b["title"].casefold() in p["text"].casefold() for p in truth.get("parts", []))]
+    named = sum(1 for s in said if _same(heard.get(id(_holding(data, s)), ""), s["title"]))
+    row["titles heard"] = f"{named}/{len(said)}" if said and not typed else "-"
     if layout == "hard" and os.environ.get("SHOW_TRACKS"):
         print("TRUTH", [(round(s["sound_start"], 1), round(s["sound_end"], 1), s["title"]) for s in truth["songs"]])
         print("PARTS", [(p["kind"], round(p["start"], 1), round(p["end"], 1)) for p in truth["parts"]])
@@ -112,7 +129,7 @@ def run(layout, seed, codec, typed):
 def main(out=None):
     rows = [run(*s, typed) for s in SHOWS for typed in (False, True)]
     keys = ["show", "setlist first", "songs", "extra", "blends", "merges", "spill", "off by", "intros", "thanks",
-            "titles", "seconds", "listener"]
+            "titles", "titles heard", "seconds", "listener"]
     print("| " + " | ".join(keys) + " |")
     print("|" + "---|" * len(keys))
     for r in rows:

@@ -25,6 +25,7 @@ STAGE_WORDS = {
     "copy": "Making a working copy of every sample",
     "listen": "Listening for songs, talk and crowd",
     "cuts": "Placing each cut between songs",
+    "words": "Writing down what's said between songs, on this Mac",
     "covers": "Taking cover shots from the video",
     "setlist": "Ready for you",
     "press": "Pressing the files",

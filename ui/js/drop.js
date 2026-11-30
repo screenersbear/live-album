@@ -207,6 +207,7 @@ const STEPS = [
   ["copy", "Copy every sample, untouched"],
   ["listen", "Listen for songs, talk and crowd"],
   ["cuts", "Place each cut"],
+  ["words", "Write down what's said between songs"],
   ["covers", "Take cover shots"],
 ];
 

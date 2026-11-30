@@ -12,7 +12,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Free tools
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng
       - name: Python parts
         run: pip install -r engine/requirements.txt pytest
       - name: Tests (cuts, quality, full run, brain)
