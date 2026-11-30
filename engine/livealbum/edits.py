@@ -143,14 +143,15 @@ def join(job, i, brain=None):
 
 
 def attach(job, track_id, onto, brain=None):
-    """Put a whole track onto the track before it or after it ("before" / "after"): that one stays."""
+    """Put a whole track onto the track before it or after it ("before" / "after"): that one stays, unless
+    this one is a song and that one isn't. A song always keeps its name; talk or applause rides on it."""
     tracks = job["tracks"]
     t = _find(job, track_id)
     i = tracks.index(t)
-    if onto == "before" and i > 0:
-        _merge(job, i - 1, i - 1)
-    elif onto == "after" and i < len(tracks) - 1:
-        _merge(job, i, i + 1)
+    j = i - 1 if onto == "before" else i + 1
+    if 0 <= j < len(tracks) and onto in ("before", "after"):
+        keep = i if t["type"] == "song" and tracks[j]["type"] != "song" else j
+        _merge(job, min(i, j), keep)
     else:
         raise ValueError("There's no track there to join it onto.")
     if brain:

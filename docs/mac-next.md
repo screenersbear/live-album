@@ -68,3 +68,8 @@ clapping, a room murmur), as Opus, AAC and lossless sources. These need your Mac
 27. **Talk on a song.** Find a song whose list row says "of talking on the end". Listen to it, then press "Move
     onto" the next song: the talk should now play at the start of that song, shaded on the strip under its green
     bracket. "Its own track" lifts it out as a Speech track.
+28. **Setlist moves along.** Import a setlist, then make a titled track Speech (its type menu, or "Make it Speech"
+    where it says "Sounds more like talking"): its title should go to the next song and every title after move down.
+    Command-Z puts it back. Join two titled songs: the titles after move up.
+29. **Split back and reset.** Join two songs, then press "Split back into 2" on the joined track: the first cut
+    comes back. Join a few, press "Reset all cuts": every cut is back as first found; Command-Z undoes the reset.

@@ -16,6 +16,7 @@
 | Press | `export.py`, `quality.py` | FLAC, MP3 (VBR) and the original stream, from the same exact sample edges. |
 | Tags | `tags.py` | Title, track number, album, artist, album artist, genre, date, comment and cover. |
 | Fixes | `edits.py`, `jobs.py` | His fixes on the setlist screen: move, add or remove a cut, join a track onto either neighbour (a song always keeps its name), move or lift out the talk riding on a song (`talk_at` / `talk_until`). Each fix is kept as a step that Undo and Redo walk back and forth. |
+| Setlist moves along | `reflow.py` | Keeps the setlist's titles in order on the songs after any fix that changes which tracks are songs (typed titles stay and are taken out of the list); keeps the cuts as first found for Split back and Reset all cuts; points out a "song" that is mostly talking. |
 | Check | `verify.py` | FLAC compared sample for sample with the source, MP3 length and bandwidth, original codec, and the FLAC tracks together equal the whole show. |
 
 ## Rules that never bend
