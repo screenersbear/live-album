@@ -47,8 +47,8 @@ joined or split is marked on the setlist screen so you can hear it. The setlist 
 
 **Cuts that land.** A cut between two songs goes where the applause falls back to the room, so the last note
 rings out in full and the next song doesn't open on stray claps. The sound model hears singing apart from talking,
-so a stretch where the singer talks over the band noodling is a Speech track, not a song (make it a song if it is
-one).
+so a stretch where the singer talks over the band noodling is taken as talk, not a song: under a minute it rides on
+the end of the song before, longer it gets its own Speech track.
 
 **Joining, and talk that rides on a song.** Every track has buttons for the track before and the track after that
 name it; when one of them is a song and the other isn't, the song keeps its name and the speech or applause rides on
