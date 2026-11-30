@@ -24,26 +24,21 @@ function cutRow(job, i) {
     });
     return b;
   };
-  const hear = el("button", { class: "ring small", type: "button" }, icon("play", "fill"), "Listen to the cut");
-  hear.addEventListener("click", () => { LA.focusCut = i; Player.play(hear, t.start - 4, 8, `Playing 4 s either side of cut ${i}`); });
-  const look = el("button", { class: "ring small", type: "button", title: "Zoom the strip in on this cut" }, icon("zoom"), "Zoom here");
+  const hear = el("button", { class: "ring small hear-cut", type: "button", title: "Plays 4 s either side, in a box that shows it" },
+    icon("play", "fill"), `Hear where ${short(job.tracks[i - 1])} ends and ${short(t)} starts`);
+  hear.addEventListener("click", () => { LA.focusCut = i; redrawWave(); Listen.open({ kind: "cut", i }); });
+  const look = el("button", { class: "ring small", type: "button", title: "Scroll up to the strip, zoomed in on this cut" }, icon("zoom"), "See in timeline");
   look.addEventListener("click", () => {
     flash(look);
     LA.focusCut = i;
-    LA.playhead = t.start;
-    setWaveView(job, t.start - 4, 8);
-    document.querySelector(".wave")?.scrollIntoView({ block: "center", behavior: "smooth" });
-    stamp(`Zoomed in on cut ${i}, 4 s either side`);
+    seeInTimeline(job, t.start - 4, t.start + 4, null, `Cut ${i}, 4 s either side`);
   });
-  const join = el("button", { class: "ring small join-cut", type: "button", title: `Make tracks ${i} and ${i + 1} one track` },
-    icon("join"), `Join ${i} and ${i + 1}`);
-  join.addEventListener("click", () => edit(join, { do: "join", index: i }, `Joined tracks ${i} and ${i + 1}`));
+  // Joining lives on the tracks ("Join onto ..."), which say which name stays: one way to join, not two.
   return el("div", { class: "cut" },
     el("span", {}),
     el("span", { class: "where" }, icon("cut"), el("span", { class: "mono" }, clock(t.start, true))),
     el("div", { class: "nudges" }, move(-1, "1 second earlier"), move(-0.1, "a tenth earlier"),
-      move(0.1, "a tenth later"), move(1, "1 second later"), hear, look),
-    join);
+      move(0.1, "a tenth later"), move(1, "1 second later"), hear, look));
 }
 
 function trackRow(job, i) {
@@ -61,17 +56,19 @@ function trackRow(job, i) {
   };
   title.addEventListener("change", save);
   title.addEventListener("keydown", (e) => { if (e.key === "Enter") title.blur(); });
-  const from = { page: "Title from the video's page", typed: "Your title", setlist: "From your setlist", default: "" }[t.title_from] || "";
-  const play = el("button", { class: "ring small icon-only", type: "button", "aria-label": `Play the start of track ${t.number}` },
-    icon("play", "fill"));
-  play.addEventListener("click", () => Player.play(play, t.start, Math.min(10, t.end - t.start), `Playing the start of track ${t.number}`));
+  const titleFrom = { page: "Title from the video's page", typed: "Your title", setlist: "From your setlist", default: "" }[t.title_from] || "";
+  const boxOff = job.cut_talk && t.keep === false && (t.talk_off || t.talk_split);   // left off by "Cut out the talking"
+  const from = [titleFrom, boxOff ? "Left off: Cut out the talking is ticked" : ""].filter(Boolean).join(" · ");
+  const play = playButton(`track:${t.id}`, "", { class: "icon-only", "aria-label": `Play track ${t.number}, start to end`,
+    title: `Play track ${t.number}, start to end. Press again or Space to stop.` });
+  play.addEventListener("click", () => ShowPlay.toggleFor(`track:${t.id}`, t.start, t.end, `Playing ${named(t)}. Space stops it.`));
   const keep = el("input", { type: "checkbox", checked: t.keep !== false });
   keep.addEventListener("change", () => edit(null, { do: "keep", id: t.id, keep: keep.checked },
     keep.checked ? `Track ${t.number} will be pressed` : `Track ${t.number} left off the album`));
   const row = el("div", { class: "track" + (t.keep === false ? " off" : "") },
     el("span", { class: "num" }, String(t.number).padStart(2, "0")),
     el("label", { class: "kind" }, icon(TYPE_ICONS[t.type]), select),
-    el("div", {}, title, from ? el("span", { class: "from" }, from) : null),
+    el("div", {}, title, el("span", { class: "from" }, from ? from + " · " : "", seeLink(job, t.start, t.end, `track ${t.number}`))),
     el("span", { class: "times mono" }, `${clock(t.start)}–${clock(t.end)}`),
     play,
     el("label", { class: "keep" }, keep, "Keep"));
@@ -161,8 +158,10 @@ function talkPart(job) {
   box.addEventListener("change", () => edit(box, { do: "talk", on: box.checked }, (out) => box.checked
     ? `Talking cut out: ${out.tracks.filter((t) => t.talk_split).length} bits lifted out of songs, every Speech track left off`
     : "Talking put back on the end of its songs"));
+  const off = job.tracks.filter((t) => t.type === "banter" && t.keep === false).length;
   const says = job.cut_talk
-    ? `${lifted} bit${lifted === 1 ? "" : "s"} of talking lifted out of songs. Every Speech track is left off the album. Untick to put it all back.`
+    ? `${lifted} bit${lifted === 1 ? "" : "s"} of talking lifted out of songs. ${off} Speech track${off === 1 ? " is" : "s are"} ` +
+      "left off the album, including any made Speech from now on. Untick to put it all back."
     : (job.talk_in_songs
       ? `Talking under a minute stays on the end of the song before: ${job.talk_in_songs} song${job.talk_in_songs === 1 ? " has" : "s have"} some. Tick to lift it out and leave every Speech track off.`
       : "Talking under a minute stays on the end of the song before. Tick to leave every Speech track off.");
@@ -176,17 +175,20 @@ function setlistScreen(job) {
   const next = el("button", { class: "ring go", type: "button" }, "Next: the sleeve");
   next.addEventListener("click", () => { flash(next); Player.stop(); LA.view = "sleeve"; render(job); stamp("On to the sleeve"); });
   const canvas = el("canvas", { class: "wave", "aria-label": "The show. Click to choose a spot; drag to move along when zoomed in." });
-  const at = el("span", { class: "mono soft" }, LA.playhead != null ? `Spot: ${clock(LA.playhead, true)}` : "Click the strip to choose a spot");
-  const hear = el("button", { class: "ring small", type: "button", disabled: LA.playhead == null }, icon("play", "fill"), "Listen here");
-  hear.addEventListener("click", () => Player.play(hear, LA.playhead, 10, `Playing from ${clock(LA.playhead)}`));
+  const at = el("span", { class: "mono soft", id: "spot-said" },
+    LA.playhead != null ? `Spot: ${clock(LA.playhead, true)}` : "Click the strip to choose a spot");
+  const hear = playButton("here", "Listen here", { id: "listen-here", title: "Plays on from the spot until you stop it (space bar too)" });
+  hear.addEventListener("click", () => ShowPlay.toggle());
   const add = el("button", { class: "ring small", type: "button", disabled: LA.playhead == null }, icon("plus"), "Add a cut here");
   add.addEventListener("click", () => edit(add, { do: "add", seconds: LA.playhead }, `Added a cut at ${clock(LA.playhead, true)}`));
   const zoom = waveZoom(canvas, job, (e) => {
     LA.playhead = waveTime(canvas, e, job);
+    LA.highlight = null;
     redrawWave();
     at.textContent = `Spot: ${clock(LA.playhead, true)}`;
-    hear.disabled = add.disabled = false;
-    stamp(`Spot set at ${clock(LA.playhead, true)}`);
+    add.disabled = false;
+    if (ShowPlay.playing()) ShowPlay.start(LA.playhead);          // playing: carry on from the new spot
+    else stamp(`Spot set at ${clock(LA.playhead, true)}`);
   });
   const legend = el("div", { class: "legend" }, ["song", "banter", "crowd", "other"].map((k) =>
     el("span", {}, el("i", { class: `swatch sw-${k}` }), TYPE_WORDS[k])),
@@ -208,6 +210,7 @@ function setlistScreen(job) {
     undoPart(job),
     setlistPart(job),
     talkPart(job),
+    fadesPart(job),
     el("div", { class: "wave-wrap" }, canvas),
     zoom,
     el("div", { class: "wave-tools" }, hear, add, at, legend),

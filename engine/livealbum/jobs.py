@@ -15,7 +15,7 @@ from pathlib import Path
 
 from .problems import Plain, words_for
 from . import reflow, setlist_import
-from . import album, analyze, cover, edits, export, fetch, joins, level, probe, quality, settings, setlist, tags, thermal, verify
+from . import album, analyze, cover, edits, export, fades, fetch, joins, level, probe, quality, settings, setlist, tags, thermal, verify
 
 STAGE_WORDS = {
     "read": "Reading the link",
@@ -133,8 +133,12 @@ class Job:
                 self.meta = _joined_meta([m for _, m in parts], self.joins, self.playlist if self.choice == "one" else None)
                 path = parts[0][0]
             self.album = album.guess(self.meta)
-            self.data = analyze.analyze(path, self.meta, self.work, settings.load(), self._report, self.stopped,
+            chosen = settings.load()
+            self.data = analyze.analyze(path, self.meta, self.work, chosen, self._report, self.stopped,
                                         self._cool, joined)
+            if chosen["cut_talk"]:                    # his choice before it listened; the box is still there to untick
+                edits.cut_talk(self.data, True)
+            fades.start(self.data, chosen)            # the album fades in and out when it's more than one song
             self.suggested = quality.suggest(self.data["info"])
             self._report("covers", None)
             if joined:
@@ -244,9 +248,15 @@ class Job:
                 reflow.split_back(self.data, change["id"])
             elif what == "reset":
                 reflow.reset_all(self.data)
+            elif what == "fade":
+                fades.set_track(self.data, change["id"], change)
+            elif what == "fades":
+                fades.set_show(self.data, change)
             else:
                 raise ValueError("Unknown change.")
             edits.tidy(self.data)
+            if what != "keep":
+                edits.talk_stays_off(self.data)       # a track made Speech while the box is ticked stays off too
             if reflow.song_ids(self.data) != songs or what in ("split_back", "reset"):
                 self.setlist_note = reflow.place_titles(self.data) or self.setlist_note   # titles move along
             self._done(before, words)
@@ -256,12 +266,14 @@ class Job:
 
     def _snapshot(self):
         return copy.deepcopy({"tracks": self.data["tracks"], "cut_talk": self.data.get("cut_talk", False),
+                              "fades": self.data.get("fades"),
                               "album": self.album, "setlist_note": self.setlist_note,
                               "setlist_titles": self.data.get("setlist_titles")})
 
     def _restore(self, snap):
         snap = copy.deepcopy(snap)
         self.data["tracks"], self.data["cut_talk"] = snap["tracks"], snap["cut_talk"]
+        self.data["fades"] = snap.get("fades")
         self.album, self.setlist_note = snap["album"], snap["setlist_note"]
         self.data["setlist_titles"] = snap.get("setlist_titles")
 
@@ -305,6 +317,10 @@ class Job:
             return f"splitting {n} back"
         if what == "reset":
             return "resetting the cuts"
+        if what == "fade":
+            return f"the fades on {n}"
+        if what == "fades":
+            return "the album's fades"
         return "the last fix"
 
     def step_back(self, forward=False):
@@ -471,6 +487,7 @@ class Job:
                                              if edits.talk_end(t) is not None or edits.talk_start(t) is not None),
                         "undo": self.undo[-1][1] if self.undo else "", "redo": self.redo[-1][1] if self.redo else "",
                         "undo_note": self.undo_note,
+                        "fades": fades.of(d), "fade_at": fades.effective(d),
                         "tracks": [_public(t, d) for t in d["tracks"]]})
         return out
 
@@ -522,7 +539,7 @@ def _video_pieces(parts, infos, joins_at, total):
 
 def _public(t, data=None):
     keys = ("id", "number", "type", "start", "end", "title", "title_from", "check", "keep", "segue", "label",
-            "join_at", "talk_split")
+            "join_at", "talk_split", "talk_off", "fade_in", "fade_out")
     out = {k: t.get(k) for k in keys}
     out["talk_at"], out["talk_until"] = edits.talk_end(t), edits.talk_start(t)    # talking riding on a song
     out["first_parts"] = len(reflow.first_parts(data, t)) if data else 0           # can be split back into

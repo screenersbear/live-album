@@ -112,7 +112,8 @@ function dropScreen() {
       el("div", { class: "link-row" }, input, add, pull),
       el("p", { class: "hint soft" }, many ? "Add as many parts as the show has, then pull them together."
         : "A show split across videos? Add each part."),
-      el("div", { class: "or-row" }, el("span", { class: "soft" }, "or"), pick)));
+      el("div", { class: "or-row" }, el("span", { class: "soft" }, "or"), pick),
+      talkChoices()));
   setTimeout(() => input.focus(), 50);
   return stage;
 }

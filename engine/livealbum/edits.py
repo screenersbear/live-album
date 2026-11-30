@@ -240,9 +240,28 @@ def set_title(job, track_id, title):
 
 
 def set_keep(job, track_id, keep):
+    """His Keep box. On a Speech track it is his say, so "Cut out the talking" leaves that track as he set it."""
     t = _find(job, track_id)
     t["keep"] = bool(keep)
+    t.pop("talk_off", None)
+    if t["type"] == "banter":
+        t["kept_by_hand"] = bool(keep)
     return t
+
+
+def talk_stays_off(job):
+    """While "Cut out the talking" is ticked, every Speech track stays off the album, including one that becomes
+    Speech after the box was ticked (its own track, Make it Speech, a split put back), unless he ticked its Keep
+    himself. A track that stops being Speech goes back on. His words, Nov 30: "I think it leaves behind speeches"."""
+    if not job.get("cut_talk"):
+        return job["tracks"]
+    for t in job["tracks"]:
+        if t["type"] == "banter":
+            if t.get("keep", True) is not False and not t.get("kept_by_hand") and not t.get("talk_split"):
+                t["keep"], t["talk_off"] = False, True
+        elif t.pop("talk_off", False) or t.pop("talk_split", False):
+            t["keep"] = True
+    return job["tracks"]
 
 
 def _find(job, track_id):
@@ -277,9 +296,9 @@ def cut_talk(job, on, brain=None):
                 t["start"] = t["talk_until"] = sample / job["rate"]
                 t["start_sample"] = sample
         for t in tracks:
-            if t["type"] == "banter" and t.get("keep", True) is not False and not t.get("talk_split"):
-                t["keep"], t["talk_off"] = False, True
+            t.pop("kept_by_hand", None)            # ticking the box means every Speech track, his earlier ticks too
         job["cut_talk"] = True
+        talk_stays_off(job)
     elif not on and job.get("cut_talk"):
         for i in range(len(tracks) - 1, -1, -1):
             t = tracks[i]
@@ -301,6 +320,7 @@ def cut_talk(job, on, brain=None):
         for t in tracks:
             if t.pop("talk_off", False):
                 t["keep"] = True
+            t.pop("kept_by_hand", None)
         job["cut_talk"] = False
     if brain:
         brain.record("types", "change", "talking cut out" if on else "talking kept")

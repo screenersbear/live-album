@@ -3,6 +3,7 @@ import math
 import re
 from pathlib import Path
 
+from . import fades as fading
 from . import quality
 from . import extract
 from .extract import ffmpeg
@@ -47,7 +48,7 @@ def trim(t, gain_db=0.0):
     chain = f"atrim=start_sample={t['start_sample']}{end},asetpts=PTS-STARTPTS"
     if gain_db:
         chain += f",volume={gain_db}dB:precision=double"
-    return chain
+    return chain + fading.chain(t.get("fade"))
 
 
 def flac(master, t, out, choice, gain_db=0.0):
@@ -88,6 +89,11 @@ def press(job, meta, formats, folder, progress=None, should_stop=None, gain=None
     total, done = max(1, len(tracks) * len(plan)), 0
     gain = headroom(job.get("peak")) if gain is None else gain
     job["gain_db"] = gain
+    fades = fading.effective(job)
+    for t in tracks:                                  # (in, out, length): the Original copies stay unfaded
+        a, b = fades.get(t["id"], (0.0, 0.0))
+        end = t["end_sample"] / job["rate"] if t["end_sample"] is not None else t["end"]
+        t["fade"] = (a, b, end - t["start_sample"] / job["rate"]) if a or b else None
     for fmt in plan:
         sub = folder / {"flac": "FLAC", "mp3": "MP3", "original": "Original"}[fmt]
         sub.mkdir(parents=True, exist_ok=True)

@@ -1,0 +1,36 @@
+/* Live Album: the listening box, and the choices before it listens. Loaded after app.css. */
+/* The listening box: the stretch being heard, drawn like a labelled diagram on paper, with its fixes under it.
+   A printed card with a hard green edge, like the stop note; no soft shadow, no gloss. */
+.listen-box { border: 1px solid var(--ink); padding: 0; width: min(880px, 92vw); max-width: none; background: var(--paper);
+              color: var(--ink); box-shadow: 10px 10px 0 var(--green); }
+.listen-box::backdrop { background: rgba(250, 250, 247, .82); }
+.listen-box > * { padding-left: 28px; padding-right: 28px; }
+.listen-head { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: start; padding-top: 22px; }
+.listen-head h2 { margin: 6px 0 0; font-size: 22px; line-height: 1.2; font-weight: 700; }
+.listen-head .caps { color: var(--green); }
+.listen-strip { margin: 16px 0 6px; }
+.listen-wave { width: 100%; height: 190px; display: block; cursor: pointer; }
+.listen-play { display: grid; grid-template-columns: auto auto 1fr; gap: 14px; align-items: center;
+               padding-bottom: 18px; border-bottom: 1px solid var(--hair); }
+.listen-play .ring { min-width: 128px; }
+#listen-now { font-size: 13px; min-width: 150px; }
+.listen-sub { font-size: 13px; }
+.listen-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-top: 16px; padding-bottom: 24px; margin: 0; }
+.listen-tools .soft { font-size: 13px; margin-right: 4px; }
+.listen-tools .ring.small { min-width: 64px; }
+
+/* Before it listens, on the drop screen: two quiet rows under a hairline, the control on the left. */
+.talk-choices { margin-top: 30px; padding-top: 14px; border-top: 1px solid var(--hair); max-width: 520px; }
+.talk-choices .caps { margin-bottom: 6px; }
+.choose-row { display: grid; grid-template-columns: 76px 1fr; gap: 14px; align-items: center; font-size: 14px;
+              padding: 8px 0; cursor: pointer; }
+.choose-row > span:last-child { display: grid; gap: 1px; }
+.choose-row .soft { font-size: 13px; }
+.choose-row .box-cell { display: flex; justify-content: center; }
+.choose-row input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--green); margin: 0; }
+.choose-row .field { width: 76px; min-height: 40px; padding: 4px 8px; text-align: center; }
+.talk-choices .hint { margin: 4px 0 0; font-size: 13px; }
+
+/* "See in timeline" under a track's title: a quiet text link, still a 24 px target. */
+.from .see-link { font-size: 11px; padding: 4px 0; color: var(--green); border-bottom: 1px solid transparent; }
+.from .see-link:hover { border-bottom-color: var(--green); }

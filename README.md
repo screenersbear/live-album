@@ -24,11 +24,27 @@ stops counting as a song. Then fix anything by hand. No cut moves.
 **Talking between songs.** Talking under a minute stays on the end of the song before, never at the start of the
 next one; a minute or more gets its own Speech track (both lengths are in Settings). Tick "Cut out the talking" on
 the setlist screen and the talking on the end of each song is lifted out into its own Speech track, and every
-Speech track is left off the album. Untick it and everything goes back. Talking over the music itself stays in.
+Speech track is left off the album, including one made Speech after ticking it (unless you tick its Keep yourself);
+each says "Left off: Cut out the talking is ticked". Untick it and everything goes back. Talking over the music itself stays in.
 
-**Joining, and talk that rides on a song.** Join on a cut makes the two tracks either side one track; when one of
-them is a song and the other isn't, the song keeps its name and the speech or applause rides on it. A track that
-has buttons for the track before and the track after that name it ("Join onto 4. Night Drive", or "Add 5. Speech 2
+**Listen here** on the strip plays on from the spot until you stop it (the button again, or the space bar), with a
+green line running across the strip; zoomed in, the strip moves along with it. Clicking the strip while it plays
+carries on from there. Each cut's arrowhead at the top of the strip is a handle: drag it and the cut moves, with
+its time shown as you drag (Undo takes it back); click it to hear the cut in the box.
+
+**Hearing a cut.** "Hear where Song 1 ends and Song 2 starts" under each cut opens a box that shows what's playing:
+the end of one track running into the start of the next, each named, the cut as an ink line with a mango tag, and a
+green line running across as it plays 4 s either side. The 1 s and 0.1 s moves are in the box, so the cut can be
+placed while watching and listening; it plays again after each move. Click the shape to play from any spot. Talking
+on a song keeps its own row in the list: "Hear the talk", "Move onto" the next song, or "Its own track".
+
+**Before it listens.** Under the link box: how long talking between songs can be before it gets its own Speech
+track (60 s unless you change it), and "Cut out the talking", to start the show with every Speech track left off.
+Both are kept for next time and are in Settings too; the setlist screen can still change either.
+
+**Joining, and talk that rides on a song.** Every track has buttons for the track before and the track after that
+name it; when one of them is a song and the other isn't, the song keeps its name and the speech or applause rides on
+it. The buttons name the track they join ("Join onto 4. Night Drive", or "Add 5. Speech 2
 to this" on a song), so talk that introduces the next song can go onto that song. A track made by joining has
 "Split back into 2" (or 3…) to put back the cuts first found inside it, and "Reset all cuts" beside Undo puts every
 cut back as first found, keeping titles you typed and types you chose.
@@ -46,9 +62,19 @@ typing). The note beside the buttons says what was undone.
 **Names for parts with no music.** Talking is "Speech 1, Speech 2…", applause and crowd noise "Audience 1…", and
 dead air "Silence 1…". Each can be renamed like any title, and a typed name is never changed.
 
+**Fades.** On a show with more than one song, the first track fades in over 2 seconds and the last fades out over
+5, so the album starts and ends cleanly; a single song gets none. Under "Cut out the talking", the Fades picks
+change either one or switch it off, and "Every track" fades every track in and out (off at first, so the run
+between songs stays seamless). Each track has its own Fade in and Fade out on its row. The fades show on the
+strip as a ramp, play as they'll sound, are pressed into the MP3 and FLAC, and Undo covers them. Settings sets
+the album's lengths for new shows. The Original files are copied untouched, so they never fade.
+
 **Zoom in on the strip.** Zoom in, Zoom out and Whole show sit under the strip, or pinch (Ctrl+scroll) on it.
-Zoomed in, drag the strip or swipe sideways to move along, and every cut row has "Zoom here" for 4 seconds
-either side of that cut. The close-up is drawn from the sound itself, down to 2 seconds across, so a click
+Zoomed in, drag the strip or swipe sideways to move along, and every cut row has "See in timeline" for 4 seconds
+either side of that cut. Every track has "See in timeline" under its title, and talking on a song has one
+beside it: the page scrolls up to the strip, zoomed in on it, with that stretch shaded mango until the strip is
+clicked. Every play button on the list plays the whole track (or the whole bit of talking) start to end, with
+the line running across the strip; press it again, or the space bar, to stop. The close-up is drawn from the sound itself, down to 2 seconds across, so a click
 places the spot to the hundredth of a second.
 
 **Frame the cover.** On the sleeve, "Crop and zoom" opens the chosen cover over the whole uncropped picture.

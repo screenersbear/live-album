@@ -1,7 +1,7 @@
 """The quality check that runs after every album: each file against the source it was cut from.
 
 - FLAC must hold exactly the master's samples for its span (to the last bit of its depth), with no sample
-  lost or doubled between tracks.
+  lost or doubled between tracks. Inside a fade it must be no louder than the master.
 - MP3 must keep the source's sample rate (up to 48 kHz), its full frequency range (up to MP3's ~19.5 kHz
   ceiling), a bitrate at or above the source's, and the right length (gapless).
 - Original must be the source's own codec, not re-encoded.
@@ -23,21 +23,33 @@ def _decoded_frames(path):
 
 
 def check_flac(path, master, t, channels, rate, bits, gain_db=0.0):
-    """Every sample of the FLAC against the master, read straight from the file (no seeking guesswork)."""
+    """Every sample of the FLAC against the master, read straight from the file (no seeking guesswork). Inside a
+    fade, each sample must be no louder than the master's."""
     span = (t["end_sample"] - t["start_sample"]) if t["end_sample"] is not None else None
     got = np.frombuffer(_decoded_frames(path), dtype="<f4").reshape(-1, channels)
     frames = len(got)
     if span is not None and frames != span:
         return False, f"{frames} samples, expected {span}"
     gain = 10 ** (gain_db / 20)
-    worst, step = 0.0, int(CHUNK * rate)
+    fade = t.get("fade") or (0.0, 0.0, 0.0)
+    head, tail = int(fade[0] * rate) + 2 if fade[0] else 0, frames - (int(fade[1] * rate) + 2 if fade[1] else 0)
+    lsb = 2.0 ** -(bits - 1)
+    worst, louder, step = 0.0, 0.0, int(CHUNK * rate)
     for pos in range(0, frames, step):
         ref = exact(master, t["start_sample"] + pos, min(step, frames - pos)).astype(np.float64) * gain
         mine = got[pos:pos + len(ref)]
-        if len(ref):
-            worst = max(worst, float(np.max(np.abs(ref - mine))))
-    lsb = 2.0 ** -(bits - 1)
-    ok = worst <= lsb * 1.001
+        if not len(ref):
+            continue
+        at = np.arange(pos, pos + len(ref))
+        plain = (at >= head) & (at < tail)
+        if plain.any():
+            worst = max(worst, float(np.max(np.abs(ref[plain] - mine[plain]))))
+        if (~plain).any():
+            louder = max(louder, float(np.max(np.abs(mine[~plain]) - np.abs(ref[~plain]))))
+    ok = worst <= lsb * 1.001 and louder <= lsb * 2.001
+    if fade[0] or fade[1]:
+        return ok, (f"matches the source to the last bit of {bits}-bit outside its fade" if ok
+                    else f"differs from the source by up to {20 * np.log10(max(worst, louder, 1e-12)):.0f} dB")
     if worst == 0:
         return ok, "identical to the source, sample for sample"
     level = " after the album's level change" if gain_db else ""

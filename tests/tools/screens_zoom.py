@@ -36,7 +36,7 @@ def main(show, out):
             page.wait_for_selector("#link")
             page.evaluate("s => startWith(s)", str(show))
             page.wait_for_selector(".tracks", timeout=1200000)
-            page.locator(".cut").nth(1).get_by_role("button", name="Zoom here").click()
+            page.locator(".cut").nth(1).get_by_role("button", name="See in timeline").click()
             page.wait_for_function("LA.fine && LA.fine.from <= LA.waveView.start", timeout=20000)
             box = page.locator(".wave").bounding_box()
             page.locator(".wave").click(position={"x": box["width"] * 0.56, "y": 50})

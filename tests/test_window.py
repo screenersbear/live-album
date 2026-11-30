@@ -157,8 +157,8 @@ def test_the_strip_zooms_and_the_cover_can_be_framed(window, tmp_path):
     assert all(abs((m["y"] + m["height"] / 2) - (mids[0]["y"] + mids[0]["height"] / 2)) < 3 for m in mids)
     assert all(m["y"] >= wave["y"] + wave["height"] for m in mids)
 
-    # Zoom here on a cut: 8 seconds around it, drawn from the finer shape.
-    page.locator(".cut").first.get_by_role("button", name="Zoom here").click()
+    # See in timeline on a cut: 8 seconds around it, drawn from the finer shape.
+    page.locator(".cut").first.get_by_role("button", name="See in timeline").click()
     cut = page.evaluate("LA.job.tracks[1].start")
     view = page.evaluate("[LA.waveView.start, LA.waveView.end]")
     assert abs(view[1] - view[0] - 8) < 1e-6 and view[0] <= cut <= view[1]

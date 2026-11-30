@@ -75,6 +75,11 @@ function drawWave(canvas, job, playhead, focusCut) {
     for (const tr of job.tracks) if (t >= tr.start && t < tr.end) return tr;
     return job.tracks[job.tracks.length - 1];
   };
+  if (LA.highlight) {                       // "See in timeline": the stretch shaded mango behind the shape
+    const [a, b] = LA.highlight;
+    g.fillStyle = "rgba(255, 209, 0, .42)";
+    g.fillRect(Math.max(0, xOf(a)), 0, Math.min(width, xOf(b)) - Math.max(0, xOf(a)), height - 14);
+  }
   // The finer shape when it covers the view, else the whole-show shape stretched.
   const f = LA.fine;
   const fine = !v.whole && f && f.key === dur && f.from <= v.start + 1e-6 && f.to >= v.end - 1e-6;
@@ -95,6 +100,7 @@ function drawWave(canvas, job, playhead, focusCut) {
     g.fillRect(x0, mid - h, Math.max(1, x1 - x0 - (x1 - x0 > 3 ? 0.4 : 0)), h * 2);
   }
   g.globalAlpha = 1;
+  drawFades(g, job, xOf, width, 4, height - 16);          // fade ramps over the shape
   // Talking riding on a song: a green bracket under it, so it reads as part of that song (shape, not only colour).
   job.tracks.forEach((tr) => {
     if (tr.type !== "song") return;
@@ -113,14 +119,16 @@ function drawWave(canvas, job, playhead, focusCut) {
   // Cuts, numbered like the list below.
   g.font = "500 10px 'Plex Mono', monospace";
   job.tracks.forEach((tr, i) => {
-    if (i === 0 || !seen(tr.start)) return;
-    const x = Math.round(xOf(tr.start)) + 0.5;
-    g.strokeStyle = i === focusCut ? "#13803F" : "#313D45";
-    g.lineWidth = i === focusCut ? 2 : 1;
+    const dragged = LA.dragCut && LA.dragCut.i === i, at = dragged ? LA.dragCut.t : tr.start;
+    if (i === 0 || !seen(at)) return;
+    const x = Math.round(xOf(at)) + 0.5;
+    g.strokeStyle = i === focusCut || dragged ? "#13803F" : "#313D45";
+    g.lineWidth = i === focusCut || dragged ? 2 : 1;
     g.beginPath(); g.moveTo(x, 0); g.lineTo(x, height - 14); g.stroke();
     g.fillStyle = g.strokeStyle;
-    g.beginPath(); g.moveTo(x - 4, 0); g.lineTo(x + 4, 0); g.lineTo(x, 6); g.fill();
-    if (!v.whole) g.fillText(`Cut ${i}`, Math.min(x + 6, width - 40), 10);
+    g.beginPath(); g.moveTo(x - 6, 0); g.lineTo(x + 6, 0); g.lineTo(x, 9); g.fill();     // the handle: drag it
+    if (dragged) { tag(g, `Cut ${i} · ${clock(at, true)}`, x, 12, width); g.font = "500 10px 'Plex Mono', monospace"; }
+    else if (!v.whole) g.fillText(`Cut ${i}`, Math.min(x + 8, width - 40), 10);
   });
   // Where one part of a joined show ends and the next begins.
   (job.joins || []).forEach((j) => {
@@ -146,7 +154,26 @@ function drawWave(canvas, job, playhead, focusCut) {
     g.beginPath(); g.moveTo(x, 0); g.lineTo(x, height - 14); g.stroke();
     g.setLineDash([]);
   }
+  const now = typeof ShowPlay !== "undefined" ? ShowPlay.now() : null;   // "Listen here" playing: a solid running line
+  if (now != null && seen(now)) {
+    const x = Math.round(xOf(now)) + 0.5;
+    g.strokeStyle = g.fillStyle = "#13803F"; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(x, 6); g.lineTo(x, height - 14); g.stroke();
+    g.beginPath(); g.moveTo(x - 5, 0); g.lineTo(x + 5, 0); g.lineTo(x, 7); g.fill();
+  }
   wantFine(canvas, job, v);
+}
+
+/* The cut whose arrowhead is under the pointer (the top strip of the canvas, a few pixels either side), or -1. */
+function cutHandleAt(canvas, event, job) {
+  const box = canvas.getBoundingClientRect(), v = waveView(job);
+  if (event.clientY - box.top > 16) return -1;
+  let best = -1, near = 9;
+  job.tracks.forEach((tr, i) => {
+    const d = Math.abs(box.left + (tr.start - v.start) / (v.end - v.start) * box.width - event.clientX);
+    if (i > 0 && d < near) { best = i; near = d; }
+  });
+  return best;
 }
 
 function waveTime(canvas, event, job) {
@@ -212,13 +239,25 @@ function waveZoom(canvas, job, onSpot) {
     }
   }, { passive: false });
 
-  // Drag to move along when zoomed in; a plain click still picks the spot.
+  // A cut's arrowhead at the top is a handle: drag it to move the cut, or click it to hear the cut in the box.
+  // Anywhere else, drag to move along when zoomed in; a plain click still picks the spot.
   let drag = null;
   canvas.addEventListener("pointerdown", (e) => {
-    const v = waveView(job);
+    const v = waveView(job), cut = cutHandleAt(canvas, e, job);
+    if (cut > 0) { drag = { cut, x: e.clientX, moved: false }; canvas.setPointerCapture(e.pointerId); return; }
     drag = { x: e.clientX, start: v.start, span: v.end - v.start, moved: false, whole: v.whole };
   });
   canvas.addEventListener("pointermove", (e) => {
+    if (!drag) canvas.style.cursor = cutHandleAt(canvas, e, job) > 0 ? "ew-resize" : "";
+    if (drag && drag.cut) {
+      if (Math.abs(e.clientX - drag.x) > 3) drag.moved = true;
+      if (!drag.moved) return;
+      const i = drag.cut, tracks = job.tracks;
+      const lo = tracks[i - 1].start + 0.5, hi = (tracks[i + 1] ? tracks[i + 1].start : job.duration) - 0.5;
+      LA.dragCut = { i, t: Math.max(lo, Math.min(hi, waveTime(canvas, e, job))) };
+      redrawWave();
+      return;
+    }
     if (!drag || drag.whole || !(e.buttons & 1)) return;
     if (Math.abs(e.clientX - drag.x) > 4) { drag.moved = true; canvas.classList.add("dragging"); }
     if (drag.moved) setWaveView(job, drag.start - (e.clientX - drag.x) / canvas.clientWidth * drag.span, drag.span);
@@ -226,12 +265,23 @@ function waveZoom(canvas, job, onSpot) {
   const done = (e) => {
     if (!drag) return;
     const was = drag; drag = null;
+    if (was.cut) {
+      const i = was.cut, moved = was.moved && LA.dragCut;
+      LA.dragCut = null;
+      LA.focusCut = i;
+      if (moved && e.type === "pointerup") {
+        edit(null, { do: "move", index: i, seconds: moved.t }, (out) => `Cut ${i} moved to ${clock(out.tracks[i].start, true)}`);
+      } else if (e.type === "pointerup") Listen.open({ kind: "cut", i });
+      redrawWave();
+      return;
+    }
     canvas.classList.remove("dragging");
     if (was.moved) stamp(said());
     else if (e.type === "pointerup") onSpot(e);
   };
   canvas.addEventListener("pointerup", done);
-  canvas.addEventListener("pointerleave", () => { if (drag && drag.moved) { canvas.classList.remove("dragging"); stamp(said()); } drag = null; });
+  canvas.addEventListener("pointercancel", done);
+  canvas.addEventListener("pointerleave", () => { if (drag && drag.cut) return; if (drag && drag.moved) { canvas.classList.remove("dragging"); stamp(said()); } drag = null; });
 
   return el("div", { class: "wave-zoom" }, zout, zin, whole, showing, bar);
 }

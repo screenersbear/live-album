@@ -9,6 +9,9 @@ DEFAULTS = {
     "banter_min": 20,        # applause or silence this long or longer between songs gets its own track
     "talk_min": 60,          # talking this long or longer gets its own track; shorter stays on the song before
     "keep_banter": True,     # press banter and crowd tracks too
+    "cut_talk": False,       # start each show with "Cut out the talking" ticked (chosen before it listens)
+    "album_fade_in": 2.0,    # seconds the first track fades in, on a show of more than one song (0 is off)
+    "album_fade_out": 5.0,   # seconds the last track fades out, likewise
     "seen_intro": False,     # the first-run overview has been read (it ends by choosing where albums go)
 }
 
@@ -34,6 +37,8 @@ def save(changes):
             continue
         if isinstance(DEFAULTS[key], bool):
             value = bool(value)
+        elif isinstance(DEFAULTS[key], float):
+            value = round(max(0.0, min(30.0, float(value or 0))), 2)
         elif isinstance(DEFAULTS[key], int):
             value = max(5, min(600, int(float(value))))
         current[key] = value

@@ -21,7 +21,7 @@
 
 ## Rules that never bend
 
-- A cut never lands inside a song. When the app isn't sure, it says "Listen to the cut" rather than guess.
+- A cut never lands inside a song. When the app isn't sure, it says "Hear where … ends and … starts" rather than guess.
 - Every sample of the show is in exactly one track: none lost, none doubled.
 - No file is ever worse than the source.
 - Nothing leaves the Mac. The only network use is pulling a link he gave it.
