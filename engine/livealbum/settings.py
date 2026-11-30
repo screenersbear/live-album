@@ -9,6 +9,7 @@ DEFAULTS = {
     "banter_min": 20,        # applause or silence this long or longer between songs gets its own track
     "talk_min": 60,          # talking this long or longer gets its own track; shorter stays on the song before
     "keep_banter": True,     # press banter and crowd tracks too
+    "cut_talk": False,       # start each show with "Cut out the talking" ticked (chosen before it listens)
     "seen_intro": False,     # the first-run overview has been read (it ends by choosing where albums go)
 }
 

@@ -77,3 +77,7 @@ clapping, a room murmur), as Opus, AAC and lossless sources. These need your Mac
     cut as an ink line with a mango tag, and a green line running across as it plays. Press "1s ▶" in the box: the
     cut moves, the box redraws and plays again, and the list behind shows the new time. Press Escape or Close: the
     sound stops. "Hear the talk" plays in the list, beside Move onto and Its own track.
+31. **Talk choices before it listens.** On the drop screen, set "Talking shorter than" to 90 and tick "Cut out the
+    talking", then pull a show: the setlist opens with the box ticked and talk under 90 s riding on songs before
+    it was lifted. Make a song Speech: it is unticked and says "Left off: Cut out the talking is ticked". Settings
+    shows the same two choices.

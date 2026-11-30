@@ -50,3 +50,12 @@ def test_the_box_keeps_to_his_colours_and_small_files():
     assert "var(--green)" in css and "blur" not in css               # a hard printed edge, no soft shadow
     for f in ("listen.js", "listen-draw.js", "fixes.js", "setlist.js"):
         assert len((JS / f).read_text().splitlines()) <= 300
+
+
+def test_the_talk_choices_are_on_the_drop_screen_and_in_settings():
+    choices, drop = (JS / "choices.js").read_text(), (JS / "drop.js").read_text()
+    assert "talkChoices()" in drop and "cut_talk" in choices and "talk_min" in choices and "Before it listens" in choices
+    assert "cut_talk" in (JS / "panels.js").read_text()
+    assert "Left off: Cut out the talking is ticked" in (JS / "setlist.js").read_text()
+    for f in ("drop.js", "choices.js", "panels.js"):
+        assert len((JS / f).read_text().splitlines()) <= 300

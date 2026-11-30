@@ -65,10 +65,16 @@ function settingsPanel(s) {
     s.keep_banter ? icon("check") : null, s.keep_banter ? "On" : "Off");
   keep.addEventListener("click", () => save(keep, { keep_banter: !s.keep_banter },
     s.keep_banter ? "Speech and audience tracks will be left off" : "Speech and audience tracks will be pressed"));
+  const cut = el("button", { class: "toggle" + (s.cut_talk ? " on" : ""), type: "button" },
+    s.cut_talk ? icon("check") : null, s.cut_talk ? "On" : "Off");
+  cut.addEventListener("click", () => save(cut, { cut_talk: !s.cut_talk },
+    s.cut_talk ? "New shows start with the talking kept" : "New shows start with the talking cut out"));
   return el("div", {},
     el("div", { class: "set-row" }, el("b", {}, "Albums go to"),
       el("div", { class: "two" }, el("span", { class: "mono" }, s.output), where)),
     number("talk_min", "Talking gets its own track after", "Seconds of talking between songs. Shorter talk stays on the end of the song before."),
+    el("div", { class: "set-row" }, el("b", {}, "Start with Cut out the talking"),
+      el("div", { class: "two" }, el("span", { class: "note" }, "Ticked on each new show. Untick it on the setlist any time."), cut)),
     number("banter_min", "Applause or silence gets its own track after", "Seconds of crowd or quiet between songs before it becomes a track."),
     number("min_song", "Shortest song", "Seconds of music before it counts as a song."),
     el("div", { class: "set-row" }, el("b", {}, "Press speech and audience tracks"),

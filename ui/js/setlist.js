@@ -59,7 +59,9 @@ function trackRow(job, i) {
   };
   title.addEventListener("change", save);
   title.addEventListener("keydown", (e) => { if (e.key === "Enter") title.blur(); });
-  const from = { page: "Title from the video's page", typed: "Your title", setlist: "From your setlist", default: "" }[t.title_from] || "";
+  const titleFrom = { page: "Title from the video's page", typed: "Your title", setlist: "From your setlist", default: "" }[t.title_from] || "";
+  const boxOff = job.cut_talk && t.keep === false && (t.talk_off || t.talk_split);   // left off by "Cut out the talking"
+  const from = [titleFrom, boxOff ? "Left off: Cut out the talking is ticked" : ""].filter(Boolean).join(" · ");
   const play = el("button", { class: "ring small icon-only", type: "button", "aria-label": `Hear the start of track ${t.number}`,
     title: `Hear the start of track ${t.number}` }, icon("play", "fill"));
   play.addEventListener("click", () => Player.play(play, t.start, Math.min(10, t.end - t.start), `Playing the start of track ${t.number}`));
@@ -159,8 +161,10 @@ function talkPart(job) {
   box.addEventListener("change", () => edit(box, { do: "talk", on: box.checked }, (out) => box.checked
     ? `Talking cut out: ${out.tracks.filter((t) => t.talk_split).length} bits lifted out of songs, every Speech track left off`
     : "Talking put back on the end of its songs"));
+  const off = job.tracks.filter((t) => t.type === "banter" && t.keep === false).length;
   const says = job.cut_talk
-    ? `${lifted} bit${lifted === 1 ? "" : "s"} of talking lifted out of songs. Every Speech track is left off the album. Untick to put it all back.`
+    ? `${lifted} bit${lifted === 1 ? "" : "s"} of talking lifted out of songs. ${off} Speech track${off === 1 ? " is" : "s are"} ` +
+      "left off the album, including any made Speech from now on. Untick to put it all back."
     : (job.talk_in_songs
       ? `Talking under a minute stays on the end of the song before: ${job.talk_in_songs} song${job.talk_in_songs === 1 ? " has" : "s have"} some. Tick to lift it out and leave every Speech track off.`
       : "Talking under a minute stays on the end of the song before. Tick to leave every Speech track off.");

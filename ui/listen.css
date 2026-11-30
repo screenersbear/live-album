@@ -1,4 +1,4 @@
-/* Live Album: the listening box. Loaded after app.css. */
+/* Live Album: the listening box, and the choices before it listens. Loaded after app.css. */
 /* The listening box: the stretch being heard, drawn like a labelled diagram on paper, with its fixes under it.
    A printed card with a hard green edge, like the stop note; no soft shadow, no gloss. */
 .listen-box { border: 1px solid var(--ink); padding: 0; width: min(880px, 92vw); max-width: none; background: var(--paper);
@@ -18,3 +18,11 @@
 .listen-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-top: 16px; padding-bottom: 24px; margin: 0; }
 .listen-tools .soft { font-size: 13px; margin-right: 4px; }
 .listen-tools .ring.small { min-width: 64px; }
+
+/* Before it listens, on the drop screen: two quiet rows under a hairline. */
+.talk-choices { margin-top: 30px; padding-top: 14px; border-top: 1px solid var(--hair); max-width: 520px; }
+.talk-choices .caps { margin-bottom: 8px; }
+.choose-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 14px; margin: 6px 0; cursor: pointer; }
+.choose-row input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--green); margin: 0; }
+.choose-row .field { width: 76px; min-height: 36px; padding: 4px 8px; }
+.talk-choices .hint { margin-top: 6px; font-size: 13px; }

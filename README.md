@@ -24,13 +24,18 @@ stops counting as a song. Then fix anything by hand. No cut moves.
 **Talking between songs.** Talking under a minute stays on the end of the song before, never at the start of the
 next one; a minute or more gets its own Speech track (both lengths are in Settings). Tick "Cut out the talking" on
 the setlist screen and the talking on the end of each song is lifted out into its own Speech track, and every
-Speech track is left off the album. Untick it and everything goes back. Talking over the music itself stays in.
+Speech track is left off the album, including one made Speech after ticking it (unless you tick its Keep yourself);
+each says "Left off: Cut out the talking is ticked". Untick it and everything goes back. Talking over the music itself stays in.
 
 **Hearing a cut.** "Hear where Song 1 ends and Song 2 starts" under each cut opens a box that shows what's playing:
 the end of one track running into the start of the next, each named, the cut as an ink line with a mango tag, and a
 green line running across as it plays 4 s either side. The 1 s and 0.1 s moves are in the box, so the cut can be
 placed while watching and listening; it plays again after each move. Click the shape to play from any spot. Talking
 on a song keeps its own row in the list: "Hear the talk", "Move onto" the next song, or "Its own track".
+
+**Before it listens.** Under the link box: how long talking between songs can be before it gets its own Speech
+track (60 s unless you change it), and "Cut out the talking", to start the show with every Speech track left off.
+Both are kept for next time and are in Settings too; the setlist screen can still change either.
 
 **Joining, and talk that rides on a song.** Every track has buttons for the track before and the track after that
 name it; when one of them is a song and the other isn't, the song keeps its name and the speech or applause rides on

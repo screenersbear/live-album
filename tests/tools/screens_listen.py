@@ -1,5 +1,6 @@
 """Pictures of the listening box: a cut heard with the running line across it, the cut moved inside the box, and
-the plainer labels on the list (the talk's listen and moves in its own row).
+the plainer labels on the list (the talk's listen and moves in its own row), the talk choices before it listens,
+and every Speech track left off once "Cut out the talking" is ticked, one made Speech afterwards too.
 
     CHROME=<chrome path, optional> python3 tests/tools/screens_listen.py <show file> <out dir>
 """
@@ -50,6 +51,19 @@ def main(show, out):
             page.wait_for_selector("#intro-start")
             page.locator("#intro-start").click()
             page.wait_for_selector("#link")
+            # The choices before it listens, the box ticked for the picture, then unticked for this show.
+            page.wait_for_selector("#start-cut-talk")
+            page.locator("#start-cut-talk").check()
+            page.wait_for_function("LA.settings.cut_talk === true")
+            page.locator("#start-talk-min").fill("90")
+            page.locator("#start-talk-min").dispatch_event("change")
+            page.wait_for_function("LA.settings.talk_min === 90")
+            page.wait_for_timeout(300)
+            page.screenshot(path=str(out / "45-before-it-listens.png"), clip={"x": 0, "y": 0, "width": 1320, "height": 900})
+            page.locator("#start-cut-talk").uncheck()
+            page.locator("#start-talk-min").fill("60")
+            page.locator("#start-talk-min").dispatch_event("change")
+            page.wait_for_function("LA.settings.cut_talk === false && LA.settings.talk_min === 60")
             page.evaluate("s => startWith(s)", str(show))
             page.wait_for_selector(".tracks", timeout=1200000)
             page.wait_for_timeout(500)
@@ -84,6 +98,27 @@ def main(show, out):
             page.keyboard.press("Escape")
             page.wait_for_function("!document.querySelector('.listen-box[open]') && !Player.playing")
 
+            # Cut out the talking, then a song made Speech afterwards: it is left off too, and says why.
+            page.locator("#cut-talk").check()
+            page.wait_for_function("LA.job.cut_talk === true")
+            k = page.evaluate("LA.job.tracks.map((t, i) => [t, i]).filter(([t]) => t.type === 'song')[1][1]")
+            page.locator(".tracks .track").nth(k).locator("select").select_option("banter")
+            page.wait_for_function(f"LA.job.tracks[{k}].type === 'banter' && LA.job.tracks[{k}].keep === false")
+            page.wait_for_timeout(300)
+            off = page.evaluate("LA.job.tracks.filter(t => t.type === 'banter').map(t => [t.number, t.keep, t.talk_off, t.talk_split])")
+            print("SPEECH AFTER TICKING", off)
+            assert all(keep is False for _, keep, _, _ in off), off
+            row = page.locator(".tracks .track").nth(max(0, k - 1))
+            row.scroll_into_view_if_needed()
+            y = page.evaluate("window.scrollY")
+            a, b = row.bounding_box(), page.locator(".tracks .track").nth(k).bounding_box()
+            page.screenshot(path=str(out / "46-speech-left-off.png"), full_page=True,
+                            clip={"x": 0, "y": a["y"] + y - 30, "width": 1320, "height": b["y"] + b["height"] - a["y"] + 60})
+            page.evaluate("window.scrollTo(0, 0)")
+            page.wait_for_timeout(200)
+            t = page.locator(".talk-part").bounding_box()
+            page.screenshot(path=str(out / "47-talk-box-says-how-many.png"),
+                            clip={"x": 0, "y": t["y"] - 20, "width": 1320, "height": t["height"] + 40})
             browser.close()
     finally:
         server.terminate()
