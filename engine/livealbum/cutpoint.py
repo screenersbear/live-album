@@ -40,6 +40,23 @@ def tail_end(samples, t, limit):
     return e0 + len(smooth) * ENV
 
 
+def applause_end(samples, lo, hi):
+    """Where the applause between two songs falls back to the room and stays there until the next song, or None
+    when it doesn't (it runs into the next song, or there was none to hear)."""
+    env, e0 = envelope(samples, lo, hi)
+    if len(env) < 100:
+        return None
+    smooth = np.convolve(env, np.ones(15) / 15, mode="same")
+    floor = np.percentile(smooth, 10)
+    loud = np.where(smooth > floor + 9)[0]
+    if not len(loud) or smooth.max() < floor + 12:          # no applause standing above the room
+        return None
+    last = loud[-1]
+    if (len(smooth) - last) * ENV < 0.8:                    # still going when the next song starts
+        return None
+    return e0 + (last + 8) * ENV
+
+
 def zero_crossing(master, rate, channels, t):
     """Nudge a time onto the nearest zero crossing (within 3 ms) so the cut never clicks. Returns a sample index."""
     span = 0.003
@@ -90,8 +107,12 @@ def place(tracks, listen_path, master, rate, channels):
                 cut = quietest(samples, a, hi, prefer_late=1.5)
                 _mark_talk(prev, samples, master, rate, channels, lo, talk, cut)
             else:
-                # The applause stays with the song before: cut late in the gap, at its quietest.
-                cut = quietest(samples, lo + max(0.3, 0.4 * (hi - lo)), hi, prefer_late=1.5)
+                # The applause stays with the song before. When it dies down to the room before the next song,
+                # the cut snaps to that moment (the quietest point just after it); when it runs right into the
+                # next song, the cut goes late in the gap, at its quietest.
+                died = applause_end(samples, lo, hi)
+                cut = quietest(samples, died, min(hi, died + 1.0)) if died is not None else \
+                    quietest(samples, lo + max(0.3, 0.4 * (hi - lo)), hi, prefer_late=1.5)
         else:
             # Near where the model heard the change, but never before the last note has died away.
             target = nxt["start"]

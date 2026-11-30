@@ -83,7 +83,8 @@ def _post(route, body):
         with LOCK:
             if STATE["job"] and STATE["job"].stage not in ("setlist", "done", "failed", "stopped"):
                 STATE["job"].stop()
-            STATE["job"] = jobs.Job(sources, settings.support(), brain(), queue, info).start()
+            typed = str(body.get("setlist") or "")[:20000].strip()
+            STATE["job"] = jobs.Job(sources, settings.support(), brain(), queue, info, typed).start()
         return job().view()
     if route == "/api/playlist":
         keep = body.get("keep")

@@ -21,7 +21,7 @@ sys.path.insert(0, str(ROOT / "engine"))
 sys.path.insert(0, str(ROOT / "tests"))
 
 from conftest import show  # noqa: E402
-from livealbum import analyze, fetch, reflow  # noqa: E402
+from livealbum import analyze, fetch, reflow, setlist_import  # noqa: E402
 
 SHOWS = [("club", 7, "pcm"), ("festival", 3, "libopus"), ("hard", 1, "pcm"), ("hard", 2, "libopus")]
 
@@ -51,20 +51,18 @@ def score(data, truth):
     spill, errors, intros, thanks = 0.0, [], [0, 0], [0, 0]
     for a, b in zip(songs, songs[1:]):
         gap = [p for p in parts if p["start"] >= a["end"] - 0.01 and p["end"] <= b["start"] + 0.01]
-        cut = next((c for c in cuts if a["sound_end"] - 1 <= c <= b["sound_start"] + 1), None)
+        cut = holder(b["sound_start"] + 0.01)["start"]        # where the track holding the next song begins
         said = [p for p in gap if p["kind"] == "say"]
         first_intro = next((p for p in said if _intro(p["text"])), None)
         before = [p for p in gap if first_intro is None or p["end"] <= first_intro["start"] + 0.01]
-        ideal = first_intro["start"] if first_intro else max([a["sound_end"]] + [p["end"] for p in before
-                                                                                  if p["kind"] in ("clap", "say")])
+        ideal = first_intro["start"] if first_intro else max([a["sound_end"]] + [p["end"] for p in before])
         ideal = min(ideal, b["sound_start"])
-        if cut is not None:
-            errors.append(abs(cut - ideal))
-            for p in gap:
-                if p["kind"] == "clap" and p["end"] > cut and (first_intro is None or p["end"] <= first_intro["start"]):
-                    spill += p["end"] - max(cut, p["start"])
+        errors.append(abs(cut - ideal))
+        for p in before:
+            if p["kind"] == "clap" and p["end"] > cut:
+                spill += p["end"] - max(cut, p["start"])
         for p in said:
-            mid, right = (p["start"] + p["end"]) / 2, None
+            mid = (p["start"] + p["end"]) / 2
             if _intro(p["text"]):
                 intros[1] += 1
                 intros[0] += _within(mid, holder(b["sound_start"] + 1))
@@ -89,13 +87,13 @@ def run(layout, seed, codec, typed):
     titles = [s["title"] for s in truth["songs"]]
     meta = fetch.file_meta(source)
     if typed:
-        meta["setlist_text"] = "\n".join(titles)
+        meta["setlist_songs"] = titles
     began = time.time()
     data = analyze.analyze(str(source), meta, source.parent / f"work-{'typed' if typed else 'plain'}")
     seconds = time.time() - began
-    if not data.get("setlist_titles"):          # as if pasted on the waveform screen afterwards
-        data["setlist_titles"] = titles
-        reflow.place_titles(data)
+    setlist_import.apply(data, {}, {"songs": titles})     # titles in order, as the app does with either box
+    data["setlist_titles"] = titles
+    reflow.place_titles(data)
     row = score(data, truth)
     row["show"], row["setlist first"], row["seconds"] = f"{layout} {seed} {codec}", "yes" if typed else "no", round(seconds)
     row["listener"] = data.get("listener")
