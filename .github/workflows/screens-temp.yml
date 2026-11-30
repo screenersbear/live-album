@@ -21,7 +21,7 @@ jobs:
           shutil.copy(master, '/tmp/The Fishin Club - Live at Night.wav')
           Path('/tmp/titles.txt').write_text('\n'.join(s['title'] for s in songs))
           print(open('/tmp/titles.txt').read())"
-      - run: python tests/tools/screens_setlist.py "/tmp/The Fishin Club - Live at Night.wav" shots /tmp/titles.txt
+      - run: python tests/tools/screens_words.py "/tmp/The Fishin Club - Live at Night.wav" shots
       - uses: actions/upload-artifact@v4
         if: always()
         with:

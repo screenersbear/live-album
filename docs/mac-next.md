@@ -112,3 +112,7 @@ clapping, a room murmur), as Opus, AAC and lossless sources. These need your Mac
 43. **Learning.** On one show, move three cuts between songs about half a second later. Settings should list
     "Cuts between songs go 0.5 s later…". The next show's setlist screen says "As you usually fix it: …".
     "Forget what it learned" empties the list.
+44. **Words.** Run the update line: Setup should show "Fetching the free speech model" with a progress bar the
+    first time, and "Speech model already here" after. On a show where the singer says "this next one is…",
+    that line should start the next song (the row says "of talking at the start"). Turn off Wi-Fi and run a show:
+    it should still listen to the words.
