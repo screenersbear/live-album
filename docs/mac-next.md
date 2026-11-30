@@ -81,3 +81,6 @@ clapping, a room murmur), as Opus, AAC and lossless sources. These need your Mac
     talking", then pull a show: the setlist opens with the box ticked and talk under 90 s riding on songs before
     it was lifted. Make a song Speech: it is unticked and says "Left off: Cut out the talking is ticked". Settings
     shows the same two choices.
+32. **Listen here plays on.** Click the strip near the start of a song and press Listen here: it should play on past
+    30 s and across songs with no gap or click every 20 s, a green line running across. Press Space: it stops and
+    the spot is where it stopped; Space again carries on. Zoom in while it plays: the strip moves along with it.

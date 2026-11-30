@@ -61,6 +61,7 @@ def main(show, out):
             page.wait_for_timeout(300)
             page.screenshot(path=str(out / "45-before-it-listens.png"), clip={"x": 0, "y": 0, "width": 1320, "height": 900})
             page.locator("#start-cut-talk").uncheck()
+            page.wait_for_function("LA.settings.cut_talk === false")
             page.locator("#start-talk-min").fill("60")
             page.locator("#start-talk-min").dispatch_event("change")
             page.wait_for_function("LA.settings.cut_talk === false && LA.settings.talk_min === 60")
@@ -82,6 +83,20 @@ def main(show, out):
             b = page.locator(".tracks .track").nth(1).bounding_box()
             page.screenshot(path=str(out / "42-plainer-labels.png"), full_page=True,
                             clip={"x": 0, "y": a["y"] + y - 30, "width": 1320, "height": b["y"] + b["height"] - a["y"] + 60})
+
+            # Listen here plays on past a 20 s piece, the line running across the strip; Space stops it.
+            page.evaluate("LA.playhead = 30; render(LA.job)")
+            page.locator("#listen-here").click()
+            page.wait_for_function("ShowPlay.now() > 54", timeout=60000)
+            strip = page.locator(".wave").bounding_box()
+            page.screenshot(path=str(out / "48-listen-here-plays-on.png"),
+                            clip={"x": 0, "y": strip["y"] - 20, "width": 1320, "height": strip["height"] + 110})
+            page.locator(".wave").click(position={"x": 5, "y": 5}, trial=True)
+            page.keyboard.press("Escape")
+            page.evaluate("document.activeElement.blur()")
+            page.keyboard.press("Space")
+            page.wait_for_function("!ShowPlay.playing() && LA.playhead > 54")
+            print("LISTEN HERE STOPPED AT", page.evaluate("LA.playhead"))
 
             # A cut heard in the box, the line running across.
             page.locator(".hear-cut").first.click()

@@ -101,6 +101,7 @@ const Player = {
     audio.onended = () => this.stop();
   },
   stop() {
+    if (typeof ShowPlay !== "undefined") ShowPlay.stop();     // one thing plays at a time
     const audio = document.getElementById("player");
     audio.pause();
     if (this.playing) this.playing.classList.remove("pressed");

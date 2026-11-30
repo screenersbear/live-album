@@ -146,6 +146,13 @@ function drawWave(canvas, job, playhead, focusCut) {
     g.beginPath(); g.moveTo(x, 0); g.lineTo(x, height - 14); g.stroke();
     g.setLineDash([]);
   }
+  const now = typeof ShowPlay !== "undefined" ? ShowPlay.now() : null;   // "Listen here" playing: a solid running line
+  if (now != null && seen(now)) {
+    const x = Math.round(xOf(now)) + 0.5;
+    g.strokeStyle = g.fillStyle = "#13803F"; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(x, 6); g.lineTo(x, height - 14); g.stroke();
+    g.beginPath(); g.moveTo(x - 5, 0); g.lineTo(x + 5, 0); g.lineTo(x, 7); g.fill();
+  }
   wantFine(canvas, job, v);
 }
 

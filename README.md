@@ -27,6 +27,10 @@ the setlist screen and the talking on the end of each song is lifted out into it
 Speech track is left off the album, including one made Speech after ticking it (unless you tick its Keep yourself);
 each says "Left off: Cut out the talking is ticked". Untick it and everything goes back. Talking over the music itself stays in.
 
+**Listen here** on the strip plays on from the spot until you stop it (the button again, or the space bar), with a
+green line running across the strip; zoomed in, the strip moves along with it. Clicking the strip while it plays
+carries on from there.
+
 **Hearing a cut.** "Hear where Song 1 ends and Song 2 starts" under each cut opens a box that shows what's playing:
 the end of one track running into the start of the next, each named, the cut as an ink line with a mango tag, and a
 green line running across as it plays 4 s either side. The 1 s and 0.1 s moves are in the box, so the cut can be

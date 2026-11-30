@@ -5,7 +5,7 @@ function talkChoices() {
   if (!s) return null;
   const save = async (node, change, said) => {
     const out = await act(node, () => api("/api/settings", change), said);
-    if (out) LA.settings = { ...s, ...out };
+    if (out) LA.settings = { ...LA.settings, ...out };
   };
   const box = el("input", { type: "checkbox", id: "start-cut-talk", checked: !!s.cut_talk });
   box.addEventListener("change", () => save(null, { cut_talk: box.checked },
@@ -15,9 +15,11 @@ function talkChoices() {
   secs.addEventListener("change", () => save(null, { talk_min: secs.value }, `Talk under ${secs.value} s stays on the song before`));
   return el("div", { class: "talk-choices" },
     el("p", { class: "caps" }, "Before it listens"),
-    el("label", { class: "choose-row" }, el("span", {}, "Talking shorter than"), secs,
-      el("span", {}, "seconds stays on the end of the song before. Longer gets its own Speech track.")),
-    el("label", { class: "choose-row" }, box, el("span", {}, el("b", {}, "Cut out the talking"),
-      el("span", { class: "soft" }, ": lift talk off the songs and leave every Speech track off the album."))),
-    el("p", { class: "soft hint" }, "Kept for next time. You can change both on the setlist too."));
+    el("label", { class: "choose-row" }, secs,
+      el("span", {}, el("b", {}, "seconds of talking or more gets its own track"),
+        el("span", { class: "soft" }, "Shorter talk stays on the end of the song before."))),
+    el("label", { class: "choose-row" }, el("span", { class: "box-cell" }, box),
+      el("span", {}, el("b", {}, "Cut out the talking"),
+        el("span", { class: "soft" }, "Lift talk off the songs and leave every Speech track off the album."))),
+    el("p", { class: "soft hint" }, "Kept for next time. Both can be changed on the setlist too."));
 }

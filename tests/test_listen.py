@@ -59,3 +59,14 @@ def test_the_talk_choices_are_on_the_drop_screen_and_in_settings():
     assert "Left off: Cut out the talking is ticked" in (JS / "setlist.js").read_text()
     for f in ("drop.js", "choices.js", "panels.js"):
         assert len((JS / f).read_text().splitlines()) <= 300
+
+
+def test_listen_here_plays_on_until_stopped():
+    """His words: "it doesnt play long and keeps stopping after a few seconds so you can't hear the whole thing"."""
+    stream, setlist = (JS / "stream.js").read_text(), (JS / "setlist.js").read_text()
+    assert "ShowPlay.toggle()" in setlist and "Player.play(hear, LA.playhead, 10" not in setlist
+    assert "node.start(ShowPlay.t0 + n * SHOW_PIECE)" in stream            # pieces laid end to end, no gap
+    assert "for (let n = 0; ShowPlay.from + n * SHOW_PIECE < job.duration" in stream   # on to the end of the show
+    assert 'e.code !== "Space"' in stream
+    assert "ShowPlay.now()" in (JS / "wave.js").read_text()                # the running line on the strip
+    assert "ShowPlay.stop()" in (JS / "api.js").read_text()                # one thing plays at a time

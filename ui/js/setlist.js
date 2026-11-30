@@ -178,17 +178,21 @@ function setlistScreen(job) {
   const next = el("button", { class: "ring go", type: "button" }, "Next: the sleeve");
   next.addEventListener("click", () => { flash(next); Player.stop(); LA.view = "sleeve"; render(job); stamp("On to the sleeve"); });
   const canvas = el("canvas", { class: "wave", "aria-label": "The show. Click to choose a spot; drag to move along when zoomed in." });
-  const at = el("span", { class: "mono soft" }, LA.playhead != null ? `Spot: ${clock(LA.playhead, true)}` : "Click the strip to choose a spot");
-  const hear = el("button", { class: "ring small", type: "button", disabled: LA.playhead == null }, icon("play", "fill"), "Listen here");
-  hear.addEventListener("click", () => Player.play(hear, LA.playhead, 10, `Playing from ${clock(LA.playhead)}`));
+  const at = el("span", { class: "mono soft", id: "spot-said" },
+    LA.playhead != null ? `Spot: ${clock(LA.playhead, true)}` : "Click the strip to choose a spot");
+  const hear = el("button", { class: "ring small" + (ShowPlay.playing() ? " pressed" : ""), type: "button", id: "listen-here",
+    title: "Plays on from the spot until you stop it (space bar too)" },
+    icon("play", "fill"), el("span", {}, ShowPlay.playing() ? "Stop" : "Listen here"));
+  hear.addEventListener("click", () => ShowPlay.toggle());
   const add = el("button", { class: "ring small", type: "button", disabled: LA.playhead == null }, icon("plus"), "Add a cut here");
   add.addEventListener("click", () => edit(add, { do: "add", seconds: LA.playhead }, `Added a cut at ${clock(LA.playhead, true)}`));
   const zoom = waveZoom(canvas, job, (e) => {
     LA.playhead = waveTime(canvas, e, job);
     redrawWave();
     at.textContent = `Spot: ${clock(LA.playhead, true)}`;
-    hear.disabled = add.disabled = false;
-    stamp(`Spot set at ${clock(LA.playhead, true)}`);
+    add.disabled = false;
+    if (ShowPlay.playing()) ShowPlay.start(LA.playhead);          // playing: carry on from the new spot
+    else stamp(`Spot set at ${clock(LA.playhead, true)}`);
   });
   const legend = el("div", { class: "legend" }, ["song", "banter", "crowd", "other"].map((k) =>
     el("span", {}, el("i", { class: `swatch sw-${k}` }), TYPE_WORDS[k])),

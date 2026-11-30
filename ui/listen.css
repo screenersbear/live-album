@@ -19,10 +19,14 @@
 .listen-tools .soft { font-size: 13px; margin-right: 4px; }
 .listen-tools .ring.small { min-width: 64px; }
 
-/* Before it listens, on the drop screen: two quiet rows under a hairline. */
+/* Before it listens, on the drop screen: two quiet rows under a hairline, the control on the left. */
 .talk-choices { margin-top: 30px; padding-top: 14px; border-top: 1px solid var(--hair); max-width: 520px; }
-.talk-choices .caps { margin-bottom: 8px; }
-.choose-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 14px; margin: 6px 0; cursor: pointer; }
-.choose-row input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--green); margin: 0; }
-.choose-row .field { width: 76px; min-height: 36px; padding: 4px 8px; }
-.talk-choices .hint { margin-top: 6px; font-size: 13px; }
+.talk-choices .caps { margin-bottom: 6px; }
+.choose-row { display: grid; grid-template-columns: 76px 1fr; gap: 14px; align-items: center; font-size: 14px;
+              padding: 8px 0; cursor: pointer; }
+.choose-row > span:last-child { display: grid; gap: 1px; }
+.choose-row .soft { font-size: 13px; }
+.choose-row .box-cell { display: flex; justify-content: center; }
+.choose-row input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--green); margin: 0; }
+.choose-row .field { width: 76px; min-height: 40px; padding: 4px 8px; text-align: center; }
+.talk-choices .hint { margin: 4px 0 0; font-size: 13px; }
