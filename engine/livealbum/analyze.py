@@ -1,7 +1,7 @@
 """From a source file to a first setlist: working copies, listening, songs and gaps, exact cuts, titles."""
 from pathlib import Path
 
-from . import cutpoint, extract, joins, listen, probe, seams, segment, setlist, waveform
+from . import cutpoint, extract, joins, listen, probe, seams, segment, setlist, waveform, words
 from .extract import wav_info
 from .problems import NoSound
 
@@ -43,18 +43,36 @@ def analyze(source, meta, work, settings=None, progress=None, should_stop=None, 
     said = []
     tracks = segment.plan(frames, duration, settings, find_seams, all_seams, said)
     cutpoint.place(tracks, listen_path, master, rate, channels)
+    heard = _hear_words(frames, tracks, listen_path, master, rate, channels, settings or {}, report, said)
     placed = setlist.match_titles(tracks, listed)
+    words.name_heard(tracks)
     joins.mark(tracks, seams_at)
     data = {
         "source": str(source), "info": info, "about": probe.describe(info), "rate": rate, "channels": channels,
         "frames": frames_total, "duration": duration, "peak": top, "master": str(master), "listen": str(listen_path),
         "tracks": tracks, "joins": seams_at, "listener": frames.how, "titles_from_page": placed, "listed": len(listed),
-        "fit_note": " ".join(said),
+        "fit_note": " ".join(said), "heard": heard,
         "peaks": waveform.peaks(listen_path), "scores": waveform.score_strip(frames),
     }
     name_tracks(tracks, data)
-    report("cuts", 1.0)
+    report("words" if heard else "cuts", 1.0)
     return data
+
+
+def _hear_words(frames, tracks, listen_path, master, rate, channels, settings, report, said):
+    """What is said between songs, written down on this Mac, so introductions go with their song (words.py).
+    Returns the sentences heard; [] when it's off or the speech model isn't there."""
+    if not settings.get("listen_words", True) or not words.available():
+        return []
+    report("words", 0.0)
+    try:
+        heard = words.listen(listen_path, words.talk_spans(frames), report=report)
+    except Exception:          # the words only ever help; a problem here never stops the show
+        return []
+    moved = words.place(tracks, heard, listen_path, master, rate, channels, settings.get("intros_next", True))
+    if moved:
+        said.append(f"{moved} introduction{'s' if moved > 1 else ''} (\"this next one is…\") went with the song.")
+    return heard
 
 
 # What a stretch with no music is called by default (his words: "speech 1, etc. or audience").

@@ -2,3 +2,4 @@ numpy>=1.26
 mutagen>=1.47
 yt-dlp[default]>=2025.1.1
 ai-edge-litert>=1.2
+faster-whisper>=1.0

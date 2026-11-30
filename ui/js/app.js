@@ -1,5 +1,5 @@
 /* Which screen to show, and keeping it current while the engine works. */
-const WORKING = ["read", "fetch", "join", "copy", "listen", "cuts", "covers", "cool"];
+const WORKING = ["read", "fetch", "join", "copy", "listen", "cuts", "words", "covers", "cool"];
 const PRESSING = ["press", "tags", "check"];
 let pollTimer = null;
 

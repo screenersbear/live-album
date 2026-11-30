@@ -22,6 +22,7 @@ BY_STAGE = {
     "copy": "The sound couldn't be read from this show. Try again; if it keeps happening, run Setup again.",
     "listen": "Listening stopped partway. Try again; if it keeps happening, run Setup again.",
     "cuts": "The cuts couldn't be placed. Try again; if it keeps happening, run Setup again.",
+    "words": "The cuts couldn't be placed. Try again; if it keeps happening, turn off Listen to the words in Settings.",
     "covers": "The cover shots couldn't be taken. Try again.",
     "press": "The album couldn't be made. Try again; nothing you had was overwritten.",
     "tags": "The tags couldn't be written. Try again; nothing you had was overwritten.",

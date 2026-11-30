@@ -13,6 +13,8 @@ DEFAULTS = {
     "album_fade_in": 2.0,    # seconds the first track fades in, on a show of more than one song (0 is off)
     "album_fade_out": 5.0,   # seconds the last track fades out, likewise
     "level": "off",          # the level choice each show starts with (chosen before it listens; the sleeve can change it)
+    "listen_words": True,    # write down what is said between songs, on this Mac (words.py)
+    "intros_next": True,     # "this next one is called…" goes with the song it brings on
     "seen_intro": False,     # the first-run overview has been read (it ends by choosing where albums go)
 }
 

@@ -69,14 +69,17 @@ function settingsPanel(s) {
       Number(input.value) ? `${label}: ${input.value} s on new shows` : `${label}: off on new shows`));
     return el("label", { class: "set-row" }, el("b", {}, label), el("span", { class: "note" }, help), input);
   };
-  const keep = el("button", { class: "toggle" + (s.keep_banter ? " on" : ""), type: "button" },
-    s.keep_banter ? icon("check") : null, s.keep_banter ? "On" : "Off");
-  keep.addEventListener("click", () => save(keep, { keep_banter: !s.keep_banter },
-    s.keep_banter ? "Speech and audience tracks will be left off" : "Speech and audience tracks will be pressed"));
-  const cut = el("button", { class: "toggle" + (s.cut_talk ? " on" : ""), type: "button" },
-    s.cut_talk ? icon("check") : null, s.cut_talk ? "On" : "Off");
-  cut.addEventListener("click", () => save(cut, { cut_talk: !s.cut_talk },
-    s.cut_talk ? "New shows start with the talking kept" : "New shows start with the talking cut out"));
+  const toggle = (key, off, on) => {
+    const b = el("button", { class: "toggle" + (s[key] ? " on" : ""), type: "button" },
+      s[key] ? icon("check") : null, s[key] ? "On" : "Off");
+    b.addEventListener("click", () => save(b, { [key]: !s[key] }, s[key] ? off : on));
+    return b;
+  };
+  const keep = toggle("keep_banter", "Speech and audience tracks will be left off", "Speech and audience tracks will be pressed");
+  const cut = toggle("cut_talk", "New shows start with the talking kept", "New shows start with the talking cut out");
+  const row = (label, note, control) =>
+    el("div", { class: "set-row" }, el("b", {}, label), el("div", { class: "two" }, el("span", { class: "note" }, note), control));
+  const ready = s.words_ready ? "" : " The speech model isn't set up yet: run the update line once.";
   return el("div", {},
     el("div", { class: "set-row" }, el("b", {}, "Albums go to"),
       el("div", { class: "two" }, el("span", { class: "mono" }, s.output), where)),
@@ -87,6 +90,10 @@ function settingsPanel(s) {
     fade("album_fade_out", "Album fades out", "Seconds the last track fades out, likewise. Change either on the setlist too."),
     number("banter_min", "Applause or silence gets its own track after", "Seconds of crowd or quiet between songs before it becomes a track."),
     number("min_song", "Shortest song", "Seconds of music before it counts as a song."),
+    row("Listen to the words", "Writes down what's said between songs, on this Mac, to place cuts and hear titles." + ready,
+      toggle("listen_words", "New shows won't listen to the words", "New shows will listen to the words")),
+    row("Introductions go with their song", "\u201CThis next one is called\u2026\u201D starts the song it brings on. A thank-you stays on the song before.",
+      toggle("intros_next", "Introductions will stay on the song before", "Introductions will go with their song")),
     el("div", { class: "set-row" }, el("b", {}, "Press speech and audience tracks"),
       el("div", { class: "two" }, el("span", { class: "note" }, "You can still untick any track on the setlist."), keep)),
     learnedRow(s));

@@ -53,6 +53,10 @@ the end of the song before, longer it gets its own Speech track.
 **It learns from your fixes.** When you keep fixing the same thing (cuts moved the same way, songs joined across
 a short break, songs turned into Speech, talk moved onto the next song), new shows start that way, once you've done
 it a few times. Settings lists what it learned in plain words, with "Forget what it learned". It's kept on the Mac.
+**Listening to the words.** A free speech model (Whisper "base", about 145 MB, fetched once by Setup, then
+offline) writes down what's said between songs, on the Mac. "This next one is called…" then starts the song it
+brings on, riding on its start where "Cut out the talking" can still lift it off, while a thank-you stays on the
+end of the song before. With no setlist, a title said out loud names its song. Both are switches in Settings.
 
 **Joining, and talk that rides on a song.** Every track has buttons for the track before and the track after that
 name it; when one of them is a song and the other isn't, the song keeps its name and the speech or applause rides on
