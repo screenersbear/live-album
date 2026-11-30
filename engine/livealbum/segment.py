@@ -14,6 +14,7 @@ import numpy as np
 
 from . import fit
 
+TALK_OVER = 0.5        # a stretch of "music" where someone talks and nobody sings at least half the time
 DEFAULTS = {"min_song": 20.0, "banter_min": 20.0, "talk_min": 60.0, "break_min": 2.0}
 
 
@@ -150,6 +151,13 @@ def plan(frames, duration, settings=None, seams=None, ranked=None, said=None):
             segue_next, start = True, t
         found.append({"start": start, "end": end, "segue": segue_next, "check": ""})
         segue_next = False
+    talked = [s for s in found if fit.talk_share(frames, s["start"], s["end"]) >= TALK_OVER
+              and s["end"] - s["start"] < 150 and len(found) > 1]
+    if talked and getattr(frames, "singing", None) is not None:    # only the sound model hears singing apart
+        found = [s for s in found if s not in talked]
+        if said is not None:
+            said.append(f"{len(talked)} stretch{'es' if len(talked) > 1 else ''} of talking over the band "
+                        f"{'are' if len(talked) > 1 else 'is'} Speech, not a song. Make it a song if it is one.")
     if settings.get("target_songs"):
         found, words = fit.to_count(found, int(settings["target_songs"]), frames, ranked)
         if words and said is not None:

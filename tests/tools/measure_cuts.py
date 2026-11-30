@@ -56,7 +56,8 @@ def score(data, truth):
         said = [p for p in gap if p["kind"] == "say"]
         first_intro = next((p for p in said if _intro(p["text"])), None)
         before = [p for p in gap if first_intro is None or p["end"] <= first_intro["start"] + 0.01]
-        ideal = first_intro["start"] if first_intro else max([a["sound_end"]] + [p["end"] for p in before])
+        ideal = first_intro["start"] if first_intro else max([a["sound_end"]] + [p["end"] for p in before
+                                                                                  if p["kind"] != "crowd"])
         ideal = min(ideal, b["sound_start"])
         errors.append(abs(cut - ideal))
         for p in before:

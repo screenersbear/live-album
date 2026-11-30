@@ -17,6 +17,19 @@ JOINED = "Joined to match your setlist: the break in it looked like part of the 
 TALKY = 0.3             # a share of half seconds with talking this high, and it may not be a song at all
 
 
+def talk_share(frames, start, end):
+    """Share of half seconds between two times where someone talks and nobody sings. The sound model hears
+    singing and talking apart (rapping counts as singing), so a singer talking over the band noodling shows up
+    here while a sung verse doesn't. Without the model's singing score, talking alone is counted."""
+    window = (frames.times >= start) & (frames.times <= end)
+    if not window.any():
+        return 0.0
+    talking = np.asarray(frames.speech)[window] > 0.4
+    if getattr(frames, "singing", None) is not None:
+        talking &= np.asarray(frames.singing)[window] < 0.25
+    return float(np.mean(talking))
+
+
 def _share(frames, start, end, values, above):
     window = (frames.times >= start) & (frames.times <= end)
     return float(np.mean(np.asarray(values)[window] > above)) if window.any() else 0.0
@@ -29,7 +42,7 @@ def to_count(songs, target, frames, ranked=None):
     while target and len(songs) > target:
         best = None
         for i, s in enumerate(songs):
-            talky = _share(frames, s["start"], s["end"], frames.speech, 0.4)
+            talky = talk_share(frames, s["start"], s["end"])
             if talky >= TALKY and len(songs) > 1:
                 score = -10 * talky
                 if best is None or score < best[0]:

@@ -124,9 +124,10 @@ LAYOUTS = {
     # A harder night: a song with a dead-quiet breakdown in the middle, a thank-you and a spoken intro between
     # songs, and the singer talking over the band noodling (talk, not a song).
     "hard": [("crowd", 6), ("song", 0), ("clap", 6), ("say", "Thank you so much, you are amazing tonight."),
-             ("clap", 2), ("say", "This next one is called Choice."), ("song", 2, "breakdown"), ("clap", 7),
+             ("clap", 2), ("say", "This next one is called Let's Go Fishin."), ("song", 1, "breakdown"), ("clap", 7),
              ("tuning", 24, 4), ("say", "Thanks everybody. Here is one called Pistachio Ice Cream."),
-             ("song", 3), ("clap", 5), ("say", "This last one is Let's Go Fishin."), ("song", 1), ("clap", 10)],
+             ("song", 3), ("clap", 5), ("crowd", 6), ("song", 5), ("clap", 6),
+             ("say", "This last one is Hungarian Dance."), ("song", 4), ("clap", 10)],
 }
 
 
