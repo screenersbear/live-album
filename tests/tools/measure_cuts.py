@@ -12,6 +12,7 @@ For each show, with and without the setlist typed in before it listens:
 - titles: songs given their right title
 """
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -95,6 +96,13 @@ def run(layout, seed, codec, typed):
     data["setlist_titles"] = titles
     reflow.place_titles(data)
     row = score(data, truth)
+    if layout == "hard" and os.environ.get("SHOW_TRACKS"):
+        print("TRUTH", [(round(s["sound_start"], 1), round(s["sound_end"], 1), s["title"]) for s in truth["songs"]])
+        print("PARTS", [(p["kind"], round(p["start"], 1), round(p["end"], 1)) for p in truth["parts"]])
+        for t in data["tracks"]:
+            print("TRACK", t["type"], round(t["start"], 2), round(t["end"], 2), t.get("music_start"), t.get("music_end"),
+                  t.get("tail_talk"), t.get("talk_at"), t.get("check"))
+        print("FIT", data.get("fit_note"))
     row["show"], row["setlist first"], row["seconds"] = f"{layout} {seed} {codec}", "yes" if typed else "no", round(seconds)
     row["listener"] = data.get("listener")
     return row

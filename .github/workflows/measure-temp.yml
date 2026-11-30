@@ -21,7 +21,7 @@ jobs:
           cp tests/make_concert.py /tmp/before/tests/ && mkdir -p /tmp/before/tests/tools && cp tests/tools/measure_cuts.py /tmp/before/tests/tools/
           python /tmp/before/tests/tools/measure_cuts.py before.json
       - name: After (this branch)
-        run: python tests/tools/measure_cuts.py measured.json
+        run: SHOW_TRACKS=1 python tests/tools/measure_cuts.py measured.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
