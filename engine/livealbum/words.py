@@ -14,7 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .cutpoint import quietest, zero_crossing
+from .cutpoint import applause_end, quietest, zero_crossing
 from .listen import RATE, wav_samples
 from .settings import support
 
@@ -128,7 +128,8 @@ def sentences(segments, offset=0.0):
         if words:
             text = " ".join(w.word.strip() for w in words).strip()
             if re.search(r"\w", text):
-                out.append({"start": offset + words[0].start, "end": offset + words[-1].end, "text": text})
+                out.append({"start": offset + words[0].start, "end": offset + words[-1].end, "text": text,
+                            "sure": [round(float(getattr(w, "probability", 1.0)), 2) for w in words]})
             words.clear()
 
     for segment in segments:
@@ -178,14 +179,20 @@ def place(tracks, said, listen_path, master, rate, channels, intros_next=True):
         intros = [s for s in said if lo - 0.5 <= s["start"] < nxt["start"] and kind(s["text"]) == "intro"]
         if not intros:
             continue
-        title = next((heard_title(s["text"]) for s in intros if heard_title(s["text"])), "")
+        title = next((t for t in (_clear_title(s) for s in intros) if t), "")
         if title:
             nxt["heard_title"] = title
         if not intros_next:
             continue
         first = intros[0]["start"]
         floor = prev.get("music_end", prev["start"]) + 0.5 if prev["type"] == "song" else lo
-        a, b = max(floor, first - 1.0), first + 0.1
+        before = [s["end"] for s in said if s["end"] <= first and s["end"] >= floor]
+        # Applause after a thank-you stays with it: the cut goes where it dies down, else just before the words.
+        died = applause_end(samples, max(before) + 0.1, first) if before else None
+        if died is not None and died < first - 0.1:
+            a, b = died, first
+        else:
+            a, b = max(floor, first - 0.6), first + 0.05
         if b - a < 0.05 or b >= nxt["start"] - 0.5:
             continue
         sample = zero_crossing(master, rate, channels, quietest(samples, a, b))
@@ -198,6 +205,17 @@ def place(tracks, said, listen_path, master, rate, channels, intros_next=True):
             prev.pop("talk_at")                 # all of that talk was the introduction
         moved += 1
     return moved
+
+
+def _clear_title(sentence, least=0.75):
+    """The title in an introduction, only when the model was sure of those words: a misheard name is worse
+    than "Song 3"."""
+    title = heard_title(sentence["text"])
+    sure = sentence.get("sure") or []
+    n = len(title.split())
+    if not title or (sure and sum(sure[-n:]) / len(sure[-n:]) < least):
+        return ""
+    return title
 
 
 def name_heard(tracks):

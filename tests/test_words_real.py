@@ -32,7 +32,11 @@ def test_introductions_start_their_song_and_thank_yous_stay_behind():
             assert _holder(tracks, mid) is want, (p["text"], round(mid, 1))
 
 
-def test_titles_said_out_loud_name_their_songs():
-    data, _ = analysed("hard", 1, "pcm")
-    named = [t["title"].casefold() for t in data["tracks"] if t.get("title_from") == "heard"]
-    assert any("fishin" in n for n in named) and any("pistachio" in n for n in named)
+def test_a_title_said_out_loud_is_never_a_wrong_name():
+    import difflib
+    data, truth = analysed("hard", 1, "pcm")
+    real = [s["title"].casefold() for s in truth]
+    for t in data["tracks"]:
+        if t.get("title_from") == "heard":
+            best = max(difflib.SequenceMatcher(None, t["title"].casefold(), r).ratio() for r in real)
+            assert best >= 0.8, t["title"]

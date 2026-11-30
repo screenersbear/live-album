@@ -46,6 +46,7 @@ def plain(monkeypatch):
     monkeypatch.setattr(words, "wav_samples", lambda path: None)
     monkeypatch.setattr(words, "quietest", lambda samples, a, b: (a + b) / 2)
     monkeypatch.setattr(words, "zero_crossing", lambda master, rate, channels, t: int(round(t * rate)))
+    monkeypatch.setattr(words, "applause_end", lambda samples, lo, hi: None)
 
 
 def _show():
@@ -59,7 +60,7 @@ def test_an_introduction_goes_with_the_song_it_brings_on(plain):
             {"start": 72.0, "end": 76, "text": "This next one is called Let's Go Fishin."}]
     assert words.place(tracks, said, "l", "m", 1000, 2) == 1
     a, b = tracks
-    assert 71.0 <= b["start"] <= 72.1 and a["end"] == b["start"] and b["talk_until"] == 80.0
+    assert 71.3 <= b["start"] <= 72.1 and a["end"] == b["start"] and b["talk_until"] == 80.0
     assert a["talk_at"] == 66.0                      # the thank-you stays on the song before
     assert b["heard_title"] == "Let's Go Fishin"
     assert words.name_heard(tracks) == 1 and b["title"] == "Let's Go Fishin" and b["title_from"] == "heard"
@@ -106,3 +107,20 @@ def test_settings_have_the_two_switches():
 @pytest.mark.parametrize("text", ["There was a man called John.", "It is one of the best.", "Next to the river."])
 def test_ordinary_talk_is_not_an_introduction(text):
     assert words.kind(text) != "intro"
+
+
+def test_a_misheard_title_names_nothing(plain):
+    tracks = _show()
+    said = [{"start": 72.0, "end": 76, "text": "This next one is called Coral's At Skowfishing.",
+             "sure": [0.9, 0.9, 0.9, 0.9, 0.9, 0.4, 0.3, 0.5]}]
+    words.place(tracks, said, "l", "m", 1000, 2)
+    assert "heard_title" not in tracks[1] and tracks[1]["start"] < 72.1     # the cut still moves
+
+
+def test_applause_after_a_thank_you_stays_on_the_song_before(plain, monkeypatch):
+    monkeypatch.setattr(words, "applause_end", lambda samples, lo, hi: 71.2)
+    tracks = _show()
+    said = [{"start": 66.2, "end": 68, "text": "Thank you so much."},
+            {"start": 72.0, "end": 76, "text": "This next one is called Choice."}]
+    words.place(tracks, said, "l", "m", 1000, 2)
+    assert 71.2 <= tracks[1]["start"] <= 72.0
