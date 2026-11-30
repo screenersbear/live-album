@@ -46,7 +46,8 @@ def applause_end(samples, lo, hi):
     env, e0 = envelope(samples, lo, hi)
     if len(env) < 100:
         return None
-    smooth = np.convolve(env, np.ones(15) / 15, mode="same")
+    # Padded with its own edge values: padding with zeros would read as 0 dB, the loudest thing there is.
+    smooth = np.convolve(np.pad(env, 7, mode="edge"), np.ones(15) / 15, mode="valid")
     floor = np.percentile(smooth, 10)
     loud = np.where(smooth > floor + 9)[0]
     if not len(loud) or smooth.max() < floor + 12:          # no applause standing above the room

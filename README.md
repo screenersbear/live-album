@@ -40,7 +40,15 @@ on a song keeps its own row in the list: "Hear the talk", "Move onto" the next s
 
 **Before it listens.** Under the link box: how long talking between songs can be before it gets its own Speech
 track (60 s unless you change it), and "Cut out the talking", to start the show with every Speech track left off.
-Both are kept for next time and are in Settings too; the setlist screen can still change either.
+Both are kept for next time and are in Settings too; the setlist screen can still change either. First on that
+list is the setlist, if you have it (one song per line, or a setlist.fm link): it looks for that many songs, joining
+a quiet break inside a song or splitting where the music changes to match, then names them in order. Anything it
+joined or split is marked on the setlist screen so you can hear it. The setlist is for that show only.
+
+**Cuts that land.** A cut between two songs goes where the applause falls back to the room, so the last note
+rings out in full and the next song doesn't open on stray claps. The sound model hears singing apart from talking,
+so a stretch where the singer talks over the band noodling is a Speech track, not a song (make it a song if it is
+one).
 
 **Joining, and talk that rides on a song.** Every track has buttons for the track before and the track after that
 name it; when one of them is a song and the other isn't, the song keeps its name and the speech or applause rides on

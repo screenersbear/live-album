@@ -1,0 +1,31 @@
+name: screens (temporary)
+on:
+  push:
+    branches: [smarter-cuts]
+jobs:
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng
+      - run: pip install -r engine/requirements.txt pytest playwright && python -m playwright install --with-deps chromium
+      - run: |
+          cd tests && python -c "
+          import json, shutil, make_concert as m
+          from pathlib import Path
+          master, songs = m.build(Path('/tmp/hard'), seed=1, layout='hard')
+          shutil.copy(master, '/tmp/The Fishin Club - Live at Night.wav')
+          Path('/tmp/titles.txt').write_text('\n'.join(s['title'] for s in songs))
+          print(open('/tmp/titles.txt').read())"
+      - run: python tests/tools/screens_setlist.py "/tmp/The Fishin Club - Live at Night.wav" shots /tmp/titles.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: shots
+      - if: always()
+        run: for f in shots/*.png; do n=$(basename "$f"); base64 -w 50000 "$f" | while read -r line; do echo "SHOT $n $line"; done; done
