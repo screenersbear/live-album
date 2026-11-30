@@ -76,4 +76,4 @@ clapping, a room murmur), as Opus, AAC and lossless sources. These need your Mac
 30. **The listening box.** Press "Hear where … ends and … starts" under a cut: a box opens showing that stretch, the
     cut as an ink line with a mango tag, and a green line running across as it plays. Press "1s ▶" in the box: the
     cut moves, the box redraws and plays again, and the list behind shows the new time. Press Escape or Close: the
-    sound stops. "Hear the talk" should show the talking under a mango band with Move onto and Its own track.
+    sound stops. "Hear the talk" plays in the list, beside Move onto and Its own track.

@@ -9,7 +9,7 @@ function named(t) {
   return `${t.number}. ${short(t)}`;
 }
 
-/* Talking that rides on a song: where it is, a listen in the box that shows it, and one tap to move it to the neighbouring track
+/* Talking that rides on a song: where it is, a listen, and one tap to move it to the neighbouring track
    or lift it out into its own Speech track. */
 function talkLine(job, i, where) {
   const t = job.tracks[i];
@@ -17,9 +17,8 @@ function talkLine(job, i, where) {
   const said = where === "end"
     ? `${clock(to - from)} of talking on the end, from ${clock(from)}`
     : `${clock(to - from)} of talking at the start, up to ${clock(to)}`;
-  const hear = el("button", { class: "ring small", type: "button", title: "Plays the talking in a box that shows it" },
-    icon("play", "fill"), "Hear the talk");
-  hear.addEventListener("click", () => Listen.open({ kind: "talk", id: t.id, where }));
+  const hear = el("button", { class: "ring small", type: "button" }, icon("play", "fill"), "Hear the talk");
+  hear.addEventListener("click", () => Player.play(hear, from, Math.min(30, to - from), `Playing the talking on ${short(t)}`));
   const other = job.tracks[where === "end" ? i + 1 : i - 1];
   const buttons = [hear];
   if (other) {
@@ -69,9 +68,8 @@ function joinLine(job, i) {
    setlist in, its title moves on to the next song. */
 function talkyLine(job, i) {
   const t = job.tracks[i];
-  const hear = el("button", { class: "ring small", type: "button", title: "Plays it in a box that shows it" },
-    icon("play", "fill"), "Hear it");
-  hear.addEventListener("click", () => Listen.open({ kind: "talky", id: t.id }));
+  const hear = el("button", { class: "ring small", type: "button" }, icon("play", "fill"), "Hear it");
+  hear.addEventListener("click", () => Player.play(hear, t.start, Math.min(12, t.end - t.start), `Playing track ${t.number}`));
   const fix = el("button", { class: "ring small", type: "button" }, icon("talk"), "Make it Speech");
   const moves = t.title_from === "setlist";
   fix.addEventListener("click", () => edit(fix, { do: "type", id: t.id, type: "banter", label: "" },

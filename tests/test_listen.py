@@ -2,7 +2,11 @@
 I can't really see where it is. it would be more helpful maybe if a popup appears that shows the wave of that clip
 and what's playing"
 
-Every listen button says what it plays and opens the box that shows it; the cut row's second Join is gone, since
+Then: "so you can see maybe an overlap to the next clip and THERE you can nudge it to be more or less. maybe the end
+of talk listen and moving and making its own track can be in the main bubble"
+
+Every listen button says what it plays. The cut's opens the box that shows the two tracks meeting, with the moves in
+it; the talk's plays in its row, beside Move onto and Its own track. The cut row's second Join is gone, since
 "Join onto ..." on the track below does the same and says which name stays.
 """
 import re
@@ -12,13 +16,15 @@ UI = Path(__file__).resolve().parents[1] / "ui"
 JS = UI / "js"
 
 
-def test_every_listen_says_what_it_plays_and_opens_the_box():
+def test_every_listen_says_what_it_plays_and_the_cut_opens_the_box():
     rows = (JS / "setlist.js").read_text() + (JS / "fixes.js").read_text()
     assert "Listen to the cut" not in rows and '"Listen")' not in rows
     for words in ("Hear where ${short(", "Hear the talk", "Hear it", "Hear the start of track"):
         assert words in rows
-    assert rows.count("Listen.open(") == 4                       # the cut, the talk, a talky track, a track's start
-    assert "Player.play(" not in (JS / "fixes.js").read_text()
+    assert rows.count("Listen.open(") == 1 and 'Listen.open({ kind: "cut"' in rows
+    fixes = (JS / "fixes.js").read_text()
+    talk = fixes.split("function talkLine")[1].split("function joinLine")[0]
+    assert "Player.play(" in talk and "move_talk" in talk and "split_talk" in talk     # the talk stays in its row
 
 
 def test_one_way_to_join():
@@ -31,7 +37,7 @@ def test_the_box_marks_the_spot_and_runs_a_line_across():
     box, draw = (JS / "listen.js").read_text(), (JS / "listen-draw.js").read_text()
     assert "showModal" in box and "requestAnimationFrame" in box and "/api/peaks" in box
     assert 'kind === "cut"' in box and 'do: "move"' in box and "Listen.show(true)" in box   # moves inside, plays again
-    assert 'do: "move_talk"' in box and 'do: "split_talk"' in box
+    assert "move_talk" not in box and '" ends"' in draw and '" starts"' in draw
     assert "clip.cut" in draw and "clip.span" in draw and "now >= clip.from" in draw
     html = (UI / "index.html").read_text()
     assert html.index("js/listen.js") < html.index("js/setlist.js") and "listen.css" in html

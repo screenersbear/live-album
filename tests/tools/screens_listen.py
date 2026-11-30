@@ -1,5 +1,5 @@
-"""Pictures of the listening box: a cut heard with the running line across it, the cut moved inside the box,
-the talking on a song heard under its mango band, and the plainer labels on the list.
+"""Pictures of the listening box: a cut heard with the running line across it, the cut moved inside the box, and
+the plainer labels on the list (the talk's listen and moves in its own row).
 
     CHROME=<chrome path, optional> python3 tests/tools/screens_listen.py <show file> <out dir>
 """
@@ -84,18 +84,6 @@ def main(show, out):
             page.keyboard.press("Escape")
             page.wait_for_function("!document.querySelector('.listen-box[open]') && !Player.playing")
 
-            # Talking on a song: put a Speech track onto the song before it if the show has none riding yet.
-            if not page.evaluate("LA.job.tracks.some(t => t.talk_at != null)"):
-                k = page.evaluate("LA.job.tracks.findIndex((t, i, all) => t.type === 'banter' && i > 0 && all[i - 1].type === 'song')")
-                print("TALK MADE BY JOINING track", k)
-                page.locator(".tracks .track").nth(k).locator(".join-btn").first.click()
-                page.wait_for_function("LA.job.tracks.some(t => t.talk_at != null)")
-                page.wait_for_timeout(300)
-            page.locator(".talk-line .ring", has_text="Hear the talk").first.click()
-            page.wait_for_selector(".listen-box[open]")
-            playing(page, 2.5)
-            box(page, out, "45-hearing-the-talk.png")
-            page.locator(".listen-head .ring", has_text="Close").click()
             browser.close()
     finally:
         server.terminate()

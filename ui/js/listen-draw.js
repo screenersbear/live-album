@@ -1,6 +1,7 @@
-/* Drawing the stretch in the listening box: the shape of the sound coloured by what each part is, each track's name
-   on a hairline where it starts, the cut (ink line, mango tag) or the talking (mango band, ink bracket) marked, and
-   the running line while it plays. What has played stays full; what's still to come is drawn lighter. */
+/* Drawing the stretch in the listening box: the shape of the sound coloured by what each part is (talking on a song
+   in mango), each track's name on a hairline where it starts ("ends" and "starts" either side of the cut), the cut
+   as an ink line with a mango tag, and the running line while it plays. What has played stays full; what's still to
+   come is drawn lighter. A marked span (a mango band and ink bracket) is ready for any later use. */
 function listenDraw(now) {
   const canvas = document.querySelector(".listen-wave"), clip = Listen.clip, job = LA.job;
   if (!canvas || !clip || !job) return;
@@ -48,7 +49,7 @@ function listenDraw(now) {
     const x = Math.max(0, xOf(tr.start));
     g.fillStyle = soft;
     if (tr.start > clip.from) g.fillRect(Math.round(x), 4, 1, top - 4);
-    const words = named(tr), room = Math.min(width, xOf(tr.end)) - x - 12;
+    const words = named(tr) + (tr.id === clip.ends ? " ends" : tr.id === clip.starts ? " starts" : ""), room = Math.min(width, xOf(tr.end)) - x - 12;
     if (room > 40) g.fillText(fitText(g, words, room), x + 6, 16);
   });
 

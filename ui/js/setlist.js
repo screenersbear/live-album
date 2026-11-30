@@ -62,7 +62,7 @@ function trackRow(job, i) {
   const from = { page: "Title from the video's page", typed: "Your title", setlist: "From your setlist", default: "" }[t.title_from] || "";
   const play = el("button", { class: "ring small icon-only", type: "button", "aria-label": `Hear the start of track ${t.number}`,
     title: `Hear the start of track ${t.number}` }, icon("play", "fill"));
-  play.addEventListener("click", () => Listen.open({ kind: "track", id: t.id }));
+  play.addEventListener("click", () => Player.play(play, t.start, Math.min(10, t.end - t.start), `Playing the start of track ${t.number}`));
   const keep = el("input", { type: "checkbox", checked: t.keep !== false });
   keep.addEventListener("change", () => edit(null, { do: "keep", id: t.id, keep: keep.checked },
     keep.checked ? `Track ${t.number} will be pressed` : `Track ${t.number} left off the album`));

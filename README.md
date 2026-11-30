@@ -26,11 +26,11 @@ next one; a minute or more gets its own Speech track (both lengths are in Settin
 the setlist screen and the talking on the end of each song is lifted out into its own Speech track, and every
 Speech track is left off the album. Untick it and everything goes back. Talking over the music itself stays in.
 
-**Hearing a spot.** Every listen button opens a box that shows what's playing: the shape of that stretch, each
-track's name where it starts, the cut or the talking marked in mango, and a green line running across as it plays.
-"Hear where Song 1 ends and Song 2 starts" plays 4 s either side of a cut, and the box has the 1 s and 0.1 s moves
-so the cut can be placed while watching; it plays again after each move. "Hear the talk" has Move onto and Its own
-track in the box. Click the shape to play from any spot.
+**Hearing a cut.** "Hear where Song 1 ends and Song 2 starts" under each cut opens a box that shows what's playing:
+the end of one track running into the start of the next, each named, the cut as an ink line with a mango tag, and a
+green line running across as it plays 4 s either side. The 1 s and 0.1 s moves are in the box, so the cut can be
+placed while watching and listening; it plays again after each move. Click the shape to play from any spot. Talking
+on a song keeps its own row in the list: "Hear the talk", "Move onto" the next song, or "Its own track".
 
 **Joining, and talk that rides on a song.** Every track has buttons for the track before and the track after that
 name it; when one of them is a song and the other isn't, the song keeps its name and the speech or applause rides on

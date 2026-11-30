@@ -1,7 +1,8 @@
-/* Hearing a spot in the show in a box that shows it: the shape of that stretch, what each part of it is, the cut or
-   the talking marked, and a line that runs across as it plays. The fixes for that spot sit in the box too, so a cut
-   can be moved while watching and listening; it plays again after each move.
-   His ask, Nov 30: "I can't really see where it is ... a popup that shows the wave of that clip and what's playing". */
+/* Hearing a cut in a box that shows it: the end of one track running into the start of the next, the cut marked,
+   and a line that runs across as it plays. The moves sit in the box, so the cut can be placed while watching and
+   listening; it plays again after each move. Talking on a song stays in its row in the list.
+   His asks, Nov 30: "a popup that shows the wave of that clip and what's playing", then "so you can see maybe an
+   overlap to the next clip and THERE you can nudge it to be more or less". */
 const Listen = { at: null, clip: null, shape: null, box: null, play: null, from: 0, raf: 0 };
 const LISTEN_MARK = { mango: "#FFD100", ink: "#313D45", soft: "rgba(49,61,69,.62)" };
 
@@ -19,66 +20,31 @@ function clipFor(job, at) {
   if (at.kind === "cut") {
     if (i < 1) return null;
     const prev = job.tracks[i - 1];
-    return { ...within(t.start - 4, t.start + 4), cut: t.start, cutName: `Cut ${i}`,
+    return { ...within(t.start - 4, t.start + 4), cut: t.start, cutName: `Cut ${i}`, ends: prev.id, starts: t.id,
       caps: `Cut ${i} · ${clock(t.start, true)}`, head: `Where ${named(prev)} ends and ${named(t)} starts`,
       sub: "4 seconds either side of the cut. Move it and it plays again." };
   }
-  if (at.kind === "talk") {
-    const end = at.where === "end", a = end ? t.talk_at : t.start, b = end ? t.end : t.talk_until;
-    if (a == null || b == null) return null;
-    const other = job.tracks[end ? i + 1 : i - 1];
-    return { ...within(a - (end ? 3 : 1.5), b + (end ? 1.5 : 3)), span: [a, b], spanName: `Talking ${clock(b - a)}`,
-      caps: `Talking on ${named(t)}`,
-      head: `${clock(b - a)} of talking ${end ? "on the end" : "at the start"} of ${short(t)}`,
-      sub: `It plays as part of ${short(t)} now.` + (other ? ` Move it onto ${short(other)}, or make it its own track.`
-        : " Make it its own track if it shouldn't be." ) };
-  }
-  if (at.kind === "talky") {
-    return { ...within(t.start, Math.min(t.end, t.start + 30)), span: [t.start, t.end], spanName: named(t),
-      caps: `Track ${t.number}`, head: `Does ${named(t)} sound like talking?`,
-      sub: (t.end - t.start > 30 ? "Its first 30 seconds. " : "") +
-        (t.title_from === "setlist" ? "Make it Speech and its title moves on to the next song." : "Make it Speech if it's talking.") };
-  }
-  const len = Math.min(15, t.end - t.start);
-  return { ...within(t.start - (i ? 2 : 0), t.start + len), cut: i ? t.start : null, cutName: `Cut ${i}`,
-    caps: `Track ${t.number}`, head: `The start of ${named(t)}`, sub: `Its first ${Math.round(len)} seconds.` };
+  return null;
 }
 
-/* The fixes for this spot, in the box. A fix that changes the spot plays it again; one that takes it away closes. */
+/* The moves for this cut, in the box. Each one redraws the box and plays it again. */
 function listenTools(job, at) {
   const i = listenTrack(job, at), t = job.tracks[i];
-  const fix = (button, change, said, stay) => button.addEventListener("click", async () => {
+  const fix = (button, change, said) => button.addEventListener("click", async () => {
     const out = await act(button, () => api("/api/edit", change), said);
     if (!out) return;
     const y = window.scrollY; render(out); window.scrollTo(0, y);
-    if (stay) Listen.show(true); else Listen.close();
+    Listen.show(true);
   });
   if (at.kind === "cut") {
     const move = (delta) => {
       const b = el("button", { class: "ring small", type: "button", title: `Move the cut ${Math.abs(delta)} s ${delta < 0 ? "earlier" : "later"}` },
         delta < 0 ? `◀ ${Math.abs(delta)}s` : `${delta}s ▶`);
       fix(b, { do: "move", index: i, seconds: t.start + delta },
-        (out) => `Cut ${i} moved to ${clock(out.tracks[i].start, true)}`, true);
+        (out) => `Cut ${i} moved to ${clock(out.tracks[i].start, true)}`);
       return b;
     };
     return [el("span", { class: "soft" }, "Move the cut"), move(-1), move(-0.1), move(0.1), move(1)];
-  }
-  if (at.kind === "talk") {
-    const other = job.tracks[at.where === "end" ? i + 1 : i - 1];
-    const tools = [];
-    if (other) {
-      const b = el("button", { class: "ring small", type: "button" }, `Move onto ${short(other)}`);
-      fix(b, { do: "move_talk", id: t.id }, `The talking is on ${short(other)} now`);
-      tools.push(b);
-    }
-    const own = el("button", { class: "ring small", type: "button" }, icon("cut"), "Its own track");
-    fix(own, { do: "split_talk", id: t.id, where: at.where }, "The talking is its own Speech track now");
-    return [...tools, own];
-  }
-  if (at.kind === "talky") {
-    const b = el("button", { class: "ring small", type: "button" }, icon("talk"), "Make it Speech");
-    fix(b, { do: "type", id: t.id, type: "banter", label: "" }, `Track ${t.number} is Speech now`);
-    return [b];
   }
   return [];
 }
