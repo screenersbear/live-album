@@ -1,7 +1,16 @@
 name: tests
 on:
   push:
+    # A push that only changes notes, handoffs or mockups starts nothing.
+    paths-ignore: ['**/*.md', 'mockups/**', 'handoff/**', 'notes/**']
   pull_request:
+    paths-ignore: ['**/*.md', 'mockups/**', 'handoff/**', 'notes/**']
+
+# A newer push stops the older push's run.
+concurrency:
+  group: tests-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
