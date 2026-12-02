@@ -1,0 +1,40 @@
+{
+  "hub": 1,
+  "id": "live-album",
+  "name": "Live Album",
+  "code": "LA",
+  "color": "#9A9A1A",
+  "kind": "mac",
+  "blurb": "Live videos into tagged albums.",
+  "app": "~/Applications/Live Album.app",
+  "install": "./Setup.command",
+  "version": {
+    "from": "commit"
+  },
+  "parent": null,
+  "mother": [
+    {
+      "folder": "live-album",
+      "name": "Your fixes to albums: cuts, titles, covers"
+    }
+  ],
+  "motherSettings": {
+    "open": null,
+    "where": "the For the brain button at the top"
+  },
+  "makes": [
+    "songs",
+    "music"
+  ],
+  "uses": [
+    "video"
+  ],
+  "handoffs": [
+    "{drive}/Live Album/HANDOFF.md"
+  ],
+  "scripts": [],
+  "runs": [
+    "mac"
+  ],
+  "phone": null
+}
