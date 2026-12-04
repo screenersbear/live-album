@@ -157,16 +157,17 @@ def test_the_strip_zooms_and_the_cover_can_be_framed(window, tmp_path):
     assert all(abs((m["y"] + m["height"] / 2) - (mids[0]["y"] + mids[0]["height"] / 2)) < 3 for m in mids)
     assert all(m["y"] >= wave["y"] + wave["height"] for m in mids)
 
-    # See in timeline on a cut: 8 seconds around it, drawn from the finer shape.
+    # See in timeline on a cut: 4 seconds either side, plus 2 seconds of room each way (seeInTimeline's pad, since
+    # 7d36942), drawn from the finer shape.
     page.locator(".cut").first.get_by_role("button", name="See in timeline").click()
     cut = page.evaluate("LA.job.tracks[1].start")
     view = page.evaluate("[LA.waveView.start, LA.waveView.end]")
-    assert abs(view[1] - view[0] - 8) < 1e-6 and view[0] <= cut <= view[1]
+    assert abs(view[1] - view[0] - 12) < 1e-6 and abs(view[0] - (cut - 6)) < 1e-6
     page.wait_for_function("LA.fine && LA.fine.peaks.length > 500 && LA.fine.from <= LA.waveView.start", timeout=10000)
     # A click picks a spot inside the zoomed stretch, to the hundredth.
     page.locator(".wave").click(position={"x": wave["width"] * 0.25, "y": 40})
     spot = page.evaluate("LA.playhead")
-    assert abs(spot - (view[0] + 2)) < 0.05
+    assert abs(spot - (view[0] + 3)) < 0.05
     # Dragging moves along without moving the spot.
     page.mouse.move(wave["x"] + wave["width"] * 0.6, wave["y"] + 40)
     page.mouse.down()
