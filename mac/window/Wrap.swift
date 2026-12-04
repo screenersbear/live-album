@@ -64,11 +64,22 @@ final class WrapController: NSObject, NSWindowDelegate, WKScriptMessageHandler {
         window.makeKeyAndOrderFront(nil)
     }
 
+    private var wanted: String?                  // a panel a link asked for before the page was there
+
+    /// Open a side panel on the page (Link.places): now when the page is there, or as it loads.
+    func goTo(_ place: String) {
+        guard page.url != nil else { wanted = place; return }
+        page.evaluateJavaScript("window.liveAlbumOpenAt && liveAlbumOpenAt('\(place)')")
+    }
+
     /// The engine is ready: the app's page, and the frame page from the same place.
     func load(_ url: URL) {
-        page.load(URLRequest(url: url))
+        var asked = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        if let place = wanted { asked?.fragment = place; wanted = nil }
+        page.load(URLRequest(url: asked?.url ?? url))
         var parts = URLComponents(url: url, resolvingAgainstBaseURL: false)
         parts?.path = "/frame.html"
+        parts?.fragment = nil
         if let there = parts?.url { frame.load(URLRequest(url: there)) }
     }
 

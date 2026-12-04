@@ -53,6 +53,12 @@ document.getElementById("open-shows").addEventListener("click", (e) => { flash(e
 document.getElementById("open-settings").addEventListener("click", (e) => { flash(e.currentTarget); openPanel("settings"); });
 document.getElementById("open-brain").addEventListener("click", (e) => { flash(e.currentTarget); openPanel("brain"); });
 document.getElementById("panel-close").addEventListener("click", (e) => { flash(e.currentTarget); closePanel(); stamp("Closed"); });
+// A livealbum:// link (App Hub's GO TO APP; mac/window/Link.swift) opens a side panel, and leaves it open if it is.
+window.liveAlbumOpenAt = (kind) => {
+  if (!["brain", "settings", "shows"].includes(kind)) return;
+  if (document.getElementById("panel").hidden || LA.panel !== kind) openPanel(kind);
+};
+if (/^#(brain|settings|shows)$/.test(location.hash)) window.liveAlbumOpenAt(location.hash.slice(1));   // a link that started the app
 window.liveAlbumMenu = (kind) => {   // the Mac menu bar's items call this
   if (kind === "undo" || kind === "redo") {
     const t = document.activeElement;

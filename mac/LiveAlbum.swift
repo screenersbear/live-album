@@ -114,6 +114,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.mainMenu = main
     }
 
+    /// A livealbum:// link (App Hub's GO TO APP): the window comes up, with the panel the link names.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        wrap.show()
+        NSApp.activate(ignoringOtherApps: true)
+        if let place = urls.compactMap(Link.place).first { wrap.goTo(place) }
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { true }
 
     func applicationWillTerminate(_ note: Notification) { engine?.terminate() }

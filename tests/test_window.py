@@ -227,3 +227,26 @@ def test_the_first_run_explains_then_asks_where_albums_go(first_window):
 def settings_saved(home):
     import json
     return json.loads((home / "settings.json").read_text())
+
+
+def test_a_livealbum_link_opens_for_the_brain_and_leaves_it_open(window):
+    """livealbum://brain (App Hub's GO TO APP, mac/window/Link.swift): the page opens For the brain, and a second
+    link leaves it open; a place it doesn't know does nothing."""
+    page, _ = window
+    page.evaluate("() => liveAlbumOpenAt('brain')")
+    page.wait_for_function("document.getElementById('panel-title').textContent === 'For the brain'")
+    page.evaluate("() => liveAlbumOpenAt('brain')")
+    page.wait_for_timeout(300)
+    assert page.locator("#panel").is_visible() and page.text_content("#panel-title") == "For the brain"
+    page.evaluate("() => liveAlbumOpenAt('settings')")
+    page.wait_for_function("document.getElementById('panel-title').textContent === 'Settings'")
+    page.evaluate("() => liveAlbumOpenAt('elsewhere')")
+    assert page.text_content("#panel-title") == "Settings"
+
+
+def test_a_link_that_started_the_app_opens_its_panel_as_the_page_loads(window):
+    page, _ = window
+    page.goto(page.url.split("#")[0] + "#brain")
+    page.reload()
+    page.wait_for_function("document.getElementById('panel-title').textContent === 'For the brain'")
+    assert page.locator("#panel").is_visible()

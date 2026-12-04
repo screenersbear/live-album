@@ -19,7 +19,7 @@
     }
   ],
   "motherSettings": {
-    "open": null,
+    "open": "livealbum://brain",
     "where": "the For the brain button at the top"
   },
   "makes": [

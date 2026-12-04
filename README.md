@@ -148,6 +148,8 @@ builds the app into `~/Applications/Live Album.app` and opens it. Run it again a
 
 ## For the brain
 
+The link `livealbum://brain` opens Live Album with **For the brain** open (App Hub's GO TO APP uses it).
+
 When shakusky's brain is installed on this Mac, Live Album writes short notes about the fixes you make (cuts
 you move, tracks you retype, titles, quality settings, covers) to the brain's connected folder, in its
 lesson format. Each kind has its own switch under **For the brain**, all on to start. No brain, no notes,

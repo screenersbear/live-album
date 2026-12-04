@@ -109,12 +109,25 @@ func window() {
           "behind the page again, the whole size of the window")
 }
 
+// App Hub's GO TO APP: which livealbum:// links open which panel, and that any other link opens none.
+func links() {
+    let place = { (text: String) in Link.place(URL(string: text)!) }
+    check(place("livealbum://brain") == "brain", "livealbum://brain opens For the brain")
+    check(place("LIVEALBUM://Settings/Brain/") == "brain", "so does livealbum://settings/brain, whatever its case")
+    check(place("livealbum://settings") == "settings", "livealbum://settings opens Settings")
+    check(place("livealbum://shows") == "shows", "livealbum://shows opens Your shows")
+    check(place("livealbum://nowhere") == nil, "a place it doesn't know opens none")
+    check(place("https://brain") == nil, "another scheme opens none")
+    check(place("livealbum:brain") == nil, "a link with no place opens none")
+}
+
 @main
 enum WindowCheck {
     static func main() {
         _ = NSApplication.shared
         NSApp.setActivationPolicy(.prohibited)
         rules()
+        links()
         window()
         if failures.isEmpty { return print("The window checks pass: \(count) checks.") }
         print("The window checks fail (\(failures.count) of \(count)):\n  " + failures.joined(separator: "\n  "))
