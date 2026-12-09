@@ -5,6 +5,7 @@ on:
     paths-ignore: ['**/*.md', 'mockups/**', 'handoff/**', 'notes/**']
   pull_request:
     paths-ignore: ['**/*.md', 'mockups/**', 'handoff/**', 'notes/**']
+  workflow_dispatch:
 
 # A newer push stops the older push's run.
 concurrency:
@@ -26,3 +27,43 @@ jobs:
         run: pip install -r engine/requirements.txt pytest
       - name: Tests (cuts, quality, full run, brain)
         run: python -m pytest -q tests/
+
+  # The Windows app: the same tests on Windows, then a real install with windows/install.ps1 (as he'll run it),
+  # then the installed app opened and walked with a test show, with pictures of each screen.
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 75
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Free tools
+        run: choco install ffmpeg deno -y --no-progress
+      - name: Python parts
+        run: pip install -r engine/requirements.txt pytest
+      - name: Tests (the same ones the Mac build runs, plus the Windows app's)
+        run: python -m pytest -q tests/
+      - name: Install the way he will (windows/install.ps1, this branch)
+        shell: powershell
+        env:
+          LIVEALBUM_REF: ${{ github.head_ref || github.ref_name }}
+          LIVEALBUM_NO_OPEN: "1"
+        run: |
+          Set-ExecutionPolicy -Scope Process Bypass -Force
+          .\windows\install.ps1
+      - name: Open the installed app and walk it
+        run: |
+          pip install playwright pillow
+          python tests/tools/screens_windows.py "${{ runner.temp }}\windows-screens"
+      - name: Engine log
+        if: always()
+        shell: powershell
+        run: Get-Content "$env:LOCALAPPDATA\Live Album\engine.log", "$env:LOCALAPPDATA\Live Album\update.log" -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-screens
+          path: ${{ runner.temp }}/windows-screens/*.png

@@ -1,6 +1,10 @@
 /* Talking to the engine, and the small helpers every screen shares. */
 const TOKEN = new URLSearchParams(location.search).get("t") || "";
 const LA = { job: null, screen: "", draft: {} };
+/* Mac or PC: the Windows window opens this page with host=windows, so words and keys match the computer. */
+const ON_PC = new URLSearchParams(location.search).get("host") === "windows";
+const MACHINE = ON_PC ? "PC" : "Mac";
+const keys = (mac, pc) => (ON_PC ? pc : mac);
 
 async function api(path, body) {
   const options = { headers: { "X-Token": TOKEN } };

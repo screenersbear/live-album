@@ -1,6 +1,6 @@
 # Live Album
 
-A Mac app that turns a concert video into an album. Drop in a video file or paste a link, and it:
+A Mac and Windows app that turns a concert video into an album. Drop in a video file or paste a link, and it:
 
 1. pulls the sound out without converting it,
 2. finds every song, and puts talking between songs and long stretches of crowd on their own tracks,
@@ -128,13 +128,30 @@ picture block for FLAC. The art inside is a plain 1600 px JPEG; the full-size pi
 or one album per video, one after another. You can untick videos you don't want. Private and deleted videos
 are counted and left out. A YouTube Mix (an endless radio, `list=RD...`) isn't a playlist: only its video is pulled.
 
-Everything runs on this Mac with free tools: ffmpeg, yt-dlp, LAME, FLAC, mutagen and Google's free YAMNet
+Everything runs on this computer with free tools: ffmpeg, yt-dlp, LAME, FLAC, mutagen and Google's free YAMNet
 sound model. No Apple Music, no accounts, nothing uploaded.
 
 ## Install
 
 Double-click `Setup.command`. It installs the free tools (with Homebrew, asking first if Homebrew is missing),
 builds the app into `~/Applications/Live Album.app` and opens it. Run it again any time to update.
+
+### On Windows
+
+Paste this line into PowerShell once and press Enter:
+
+```
+irm https://raw.githubusercontent.com/screenersbear/live-album/main/windows/install.ps1 | iex
+```
+
+It installs the free tools (Python, ffmpeg, deno) with winget if they aren't there, puts the app in
+`Developer\live-album` in your home folder, adds Live Album to the Start menu and the desktop, and opens it. Nothing
+to run again after that: each time Live Album opens it fetches the newest version first, and an open window looks
+every few hours and restarts into a new version once no show is open. The app's settings, saved shows and speech
+model live in `%LOCALAPPDATA%\Live Album`.
+
+Windows has everything the Mac app has. Two differences: the window keeps Windows' own title bar (green on
+Windows 11) instead of the sleeve frame and its small form, and the keys are Ctrl-Z and Ctrl-Y (or Ctrl-Shift-Z).
 
 ## Quality, in short
 
@@ -150,7 +167,7 @@ builds the app into `~/Applications/Live Album.app` and opens it. Run it again a
 
 The link `livealbum://brain` opens Live Album with **For the brain** open (App Hub's GO TO APP uses it).
 
-When shakusky's brain is installed on this Mac, Live Album writes short notes about the fixes you make (cuts
+When shakusky's brain is installed on this computer, Live Album writes short notes about the fixes you make (cuts
 you move, tracks you retype, titles, quality settings, covers) to the brain's connected folder, in its
 lesson format. Each kind has its own switch under **For the brain**, all on to start. No brain, no notes,
 and the app works the same.
@@ -161,6 +178,10 @@ and the app works the same.
   `python3 -m livealbum run <file or link>` makes an album with the suggested settings, no window.
 - `ui/` the screens (HTML, CSS, JavaScript), shown in the Mac window.
 - `mac/` the Swift window, menu and drag and drop.
+- `windows/` the Windows install line (`install.ps1`), `start.pyw` (keeps the app up to date, then opens it) and
+  `check.py`. The Windows window itself is `engine/livealbum/winapp.py` (pywebview, Windows' own web view).
+  GitHub checks every change on Windows too: the tests, a real install, and the app opened and walked with a test
+  show (`tests/tools/screens_windows.py`), with pictures of each screen.
 - `mac/window/` the window's own frame and small form (docs/DESIGN.md, "The window"); `scripts/window-check.sh`
   checks the real window on a Mac.
 - `tests/` the three checks: cuts, quality, full run, plus the brain notes. `python3 -m pytest tests/`.

@@ -44,6 +44,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="livealbum")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("serve")
+    window = sub.add_parser("window")          # the Windows app's window (winapp.py)
+    window.add_argument("place", nargs="?")
     go = sub.add_parser("run")
     go.add_argument("source")
     go.add_argument("--artist", default="")
@@ -54,6 +56,9 @@ def main(argv=None):
     if args.command == "serve":
         from . import server
         server.serve()
+    elif args.command == "window":
+        from . import winapp
+        winapp.main(args.place)
     elif args.command == "heat":
         print(f"CPU speed limit: {thermal.speed_limit()}")
     else:

@@ -1,6 +1,7 @@
-"""The app's engine room: a small web server only this Mac can reach.
+"""The app's engine room: a small web server only this computer can reach.
 
-The Mac window (mac/LiveAlbum.swift) starts this, reads the first line it prints and shows the page.
+The Mac window (mac/LiveAlbum.swift) starts this, reads the first line it prints and shows the page. On Windows the
+app's own window (winapp.py) runs it in the same program, and hands it the PC's own pickers (SHELL).
 Every request carries the secret token from that line, so no other app or website can use it.
 """
 import json
@@ -23,6 +24,8 @@ TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/j
          ".png": "image/png", ".ttf": "font/ttf", ".woff2": "font/woff2", ".jpg": "image/jpeg", ".wav": "audio/wav"}
 TOKEN = os.environ.get("LIVEALBUM_TOKEN") or secrets.token_urlsafe(24)
 STATE = {"job": None}
+# What the window that runs the engine can do for it: "choose" (kind -> paths or None), "show" (place -> None).
+SHELL = {}
 LOCK = threading.Lock()
 BRAIN = None
 
@@ -42,7 +45,9 @@ def job():
 
 
 def _choose(kind):
-    """The Mac's own Open panel, so he never types a path."""
+    """The computer's own Open panel, so he never types a path."""
+    if SHELL.get("choose"):
+        return SHELL["choose"](kind)
     if platform.system() != "Darwin":
         return None
     prompts = {
@@ -61,12 +66,14 @@ def _choose(kind):
 
 
 def _reveal():
-    """Show the finished album in Finder. Only the album this app just made."""
+    """Show the finished album in Finder (File Explorer on Windows). Only the album this app just made."""
     result = job().result
     if not result or not os.path.isdir(result["folder"]):
         return False
     if platform.system() == "Darwin":
         subprocess.run(["open", result["folder"]])
+    elif os.name == "nt":
+        os.startfile(result["folder"])  # noqa: S606 - his own album folder, made by this app
     return True
 
 
@@ -134,6 +141,10 @@ def _post(route, body):
         current = STATE["job"].work if STATE["job"] else None
         projects.remove(settings.support(), str(body.get("id", "")), current)
         return {"projects": projects.listing(settings.support())}
+    if route == "/api/show":          # Live Album opened again on Windows (start.pyw): bring this window up
+        if SHELL.get("show"):
+            SHELL["show"](body.get("place"))
+        return {"ok": bool(SHELL.get("show"))}
     if route == "/api/choose":
         return {"picked": _choose(body.get("kind", "video"))}
     if route == "/api/open":
@@ -190,7 +201,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/problem":
             return self._send(200, {"text": STATE["job"].problem() if STATE["job"] else ""})
         if path == "/api/settings":
-            return self._send(200, {**settings.load(), "mac": platform.system() == "Darwin", "habits": habits.lines(),
+            return self._send(200, {**settings.load(), "mac": platform.system() == "Darwin",
+                                    "os": "windows" if os.name == "nt" else "mac" if platform.system() == "Darwin" else "other",
+                                    "can_pick": platform.system() == "Darwin" or bool(SHELL.get("choose")), "habits": habits.lines(),
                                     "words_ready": words.available()})
         if path == "/api/brain":
             return self._send(200, brain().view())
@@ -245,9 +258,15 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, result)
 
 
-def serve(port=0):
+def make(port=0):
+    """The server and the address its page opens at (token included)."""
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
-    print(f"READY http://127.0.0.1:{server.server_address[1]}/?t={TOKEN}", flush=True)
+    return server, f"http://127.0.0.1:{server.server_address[1]}/?t={TOKEN}"
+
+
+def serve(port=0):
+    server, url = make(port)
+    print(f"READY {url}", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

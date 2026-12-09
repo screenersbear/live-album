@@ -98,12 +98,12 @@ async function stepBack(redo, button) {
 
 function undoPart(job) {
   const undo = el("button", { class: "ring small", type: "button", id: "undo", disabled: !job.undo,
-    title: job.undo ? `Undo ${job.undo} (⌘Z)` : "Nothing to undo yet" }, icon("undo"), "Undo");
+    title: job.undo ? `Undo ${job.undo} (${keys("⌘Z", "Ctrl+Z")})` : "Nothing to undo yet" }, icon("undo"), "Undo");
   undo.addEventListener("click", () => stepBack(false, undo));
   const redo = el("button", { class: "ring small", type: "button", id: "redo", disabled: !job.redo,
-    title: job.redo ? `Redo ${job.redo} (⇧⌘Z)` : "Nothing to redo" }, icon("redo"), "Redo");
+    title: job.redo ? `Redo ${job.redo} (${keys("⇧⌘Z", "Ctrl+Y")})` : "Nothing to redo" }, icon("redo"), "Redo");
   redo.addEventListener("click", () => stepBack(true, redo));
-  const said = job.undo_note || (job.undo ? `Undo takes back ${job.undo}.` : "Every fix here can be undone, with this button or ⌘Z.");
+  const said = job.undo_note || (job.undo ? `Undo takes back ${job.undo}.` : `Every fix here can be undone, with this button or ${keys("⌘Z", "Ctrl+Z")}.`);
   const reset = el("button", { class: "ring small", type: "button", id: "reset-cuts",
     title: "Put every cut back where it was first found. Undo takes it back." }, icon("cut"), "Reset all cuts");
   reset.addEventListener("click", () => edit(reset, { do: "reset" }, "Every cut is back where it was first found. Undo takes it back."));
@@ -111,12 +111,14 @@ function undoPart(job) {
 }
 
 document.addEventListener("keydown", (e) => {
-  if (!(e.metaKey || e.ctrlKey) || e.altKey || (e.key || "").toLowerCase() !== "z") return;
+  const key = (e.key || "").toLowerCase();
+  const redoY = ON_PC && key === "y";             // Windows' own Redo key, beside Ctrl+Shift+Z
+  if (!(e.metaKey || e.ctrlKey) || e.altKey || (key !== "z" && !redoY)) return;
   if (LA.screen !== "setlist" || LA.view === "sleeve") return;
   const t = e.target;
   if (t && (t.tagName === "TEXTAREA" || t.isContentEditable || (t.tagName === "INPUT" && !/checkbox|radio|range/.test(t.type)))) return;
   e.preventDefault();
-  stepBack(e.shiftKey);
+  stepBack(e.shiftKey || redoY);
 });
 
 /* His setlist, pasted as text or a setlist.fm link, right where the songs are named: titles go onto the songs in

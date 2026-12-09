@@ -1,6 +1,6 @@
 /* The first time the app opens: how it works in five steps, ending with where pressed albums go. */
 const INTRO_STEPS = [
-  ["Drop a show in", "A concert video or recording from this Mac, or a link (YouTube and most video sites). " +
+  ["Drop a show in", `A concert video or recording from this ${MACHINE}, or a link (YouTube and most video sites). ` +
     "A show split across several videos? Add each part and they're joined."],
   ["It listens", "Live Album pulls the sound out without converting it and finds every song. Talking between " +
     "songs and long crowd noise get their own tracks. Each cut lands after a song's last note."],
@@ -17,7 +17,7 @@ function introScreen(s) {
     el("li", {}, el("span", { class: "intro-num mono" }, String(i + 1).padStart(2, "0")),
       el("div", {}, el("h3", {}, name), el("p", { class: "soft" }, words)))));
   const where = el("span", { class: "mono intro-where", id: "intro-where" }, s.output);
-  const pick = el("button", { class: "ring", type: "button", id: "intro-pick", disabled: !s.mac }, icon("folder"), "Choose a folder");
+  const pick = el("button", { class: "ring", type: "button", id: "intro-pick", disabled: !s.can_pick }, icon("folder"), "Choose a folder");
   pick.addEventListener("click", async () => {
     const out = await act(pick, () => api("/api/choose", { kind: "folder" }));
     if (out && out.picked) {

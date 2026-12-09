@@ -22,8 +22,8 @@ function pressingScreen(job) {
 function doneScreen(job) {
   const r = job.result;
   const bad = r.checks.filter((c) => !c.ok);
-  const show = el("button", { class: "ring go", type: "button" }, icon("folder"), "Show in Finder");
-  show.addEventListener("click", () => act(show, () => api("/api/open", {}), "Opened in Finder"));
+  const show = el("button", { class: "ring go", type: "button" }, icon("folder"), keys("Show in Finder", "Show in File Explorer"));
+  show.addEventListener("click", () => act(show, () => api("/api/open", {}), keys("Opened in Finder", "Opened in File Explorer")));
   const another = el("button", { class: "ring", type: "button" }, icon("plus"), "Another show");
   another.addEventListener("click", async () => {
     const out = await act(another, () => api("/api/clear", {}), "Ready for the next show");

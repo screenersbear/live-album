@@ -28,8 +28,11 @@ ACTIONS = {"keep", "cut", "pick", "rate", "change", "move", "add", "remove", "ac
 
 
 def connected_dir():
-    return Path(os.environ.get("BRAIN_CONNECTED_DIR")
-                or Path.home() / "Library/Application Support/shakusky-brain/connected")
+    if os.environ.get("BRAIN_CONNECTED_DIR"):
+        return Path(os.environ["BRAIN_CONNECTED_DIR"])
+    if os.name == "nt":
+        return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData/Local") / "shakusky-brain/connected"
+    return Path.home() / "Library/Application Support/shakusky-brain/connected"
 
 
 def now():

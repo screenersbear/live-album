@@ -42,8 +42,8 @@ function brainPanel(view) {
   return el("div", {},
     el("p", {}, "Live Album notes how you fix its work, so shakusky's brain learns your taste. Short words only: " +
       "never sound, never links."),
-    el("p", { class: "note" }, view.installed ? `The brain is on this Mac. Notes go to ${view.where}.`
-      : "The brain isn't on this Mac, so nothing is written. The switches are kept for when it is."),
+    el("p", { class: "note" }, view.installed ? `The brain is on this ${MACHINE}. Notes go to ${view.where}.`
+      : `The brain isn't on this ${MACHINE}, so nothing is written. The switches are kept for when it is.`),
     kinds, el("p", { class: "caps" }, "Last sent"), recent);
 }
 
@@ -52,7 +52,7 @@ function settingsPanel(s) {
     const out = await act(button, () => api("/api/settings", change), said);
     if (out) document.getElementById("panel-body").replaceChildren(settingsPanel({ ...s, ...out }));
   };
-  const where = el("button", { class: "ring small", type: "button", disabled: !s.mac }, "Change");
+  const where = el("button", { class: "ring small", type: "button", disabled: !s.can_pick }, "Change");
   where.addEventListener("click", async () => {
     const out = await act(where, () => api("/api/choose", { kind: "folder" }));
     if (out && out.picked) save(null, { output: out.picked }, "Albums will go there");
@@ -90,7 +90,7 @@ function settingsPanel(s) {
     fade("album_fade_out", "Album fades out", "Seconds the last track fades out, likewise. Change either on the setlist too."),
     number("banter_min", "Applause or silence gets its own track after", "Seconds of crowd or quiet between songs before it becomes a track."),
     number("min_song", "Shortest song", "Seconds of music before it counts as a song."),
-    row("Listen to the words", "Writes down what's said between songs, on this Mac, to place cuts and hear titles." + ready,
+    row("Listen to the words", `Writes down what's said between songs, on this ${MACHINE}, to place cuts and hear titles.` + ready,
       toggle("listen_words", "New shows won't listen to the words", "New shows will listen to the words")),
     row("Introductions go with their song", "\u201CThis next one is called\u2026\u201D starts the song it brings on. A thank-you stays on the song before.",
       toggle("intros_next", "Introductions will stay on the song before", "Introductions will go with their song")),
@@ -112,5 +112,5 @@ function learnedRow(s) {
     el("div", {},
       lines.length ? el("ul", { class: "note" }, lines.map((l) => el("li", {}, l)))
         : el("span", { class: "note" }, "Nothing yet. After a few fixes of the same kind, new shows start that way."),
-      el("span", { class: "note" }, " Kept on this Mac only."), forget));
+      el("span", { class: "note" }, ` Kept on this ${MACHINE} only.`), forget));
 }
