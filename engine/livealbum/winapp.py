@@ -139,6 +139,8 @@ def main(place=None):
     running_file().write_text(json.dumps({"port": port, "token": server.TOKEN, "pid": os.getpid()}))
     url += "&host=windows" + (f"#{place}" if place in ("brain", "settings", "shows") else "")
     webview_settings["ALLOW_DOWNLOADS"] = False
+    if os.environ.get("LIVEALBUM_DEBUG_PORT"):         # GitHub's checks drive the real window through this
+        webview_settings["REMOTE_DEBUGGING_PORT"] = int(os.environ["LIVEALBUM_DEBUG_PORT"])
     window = webview.create_window("Live Album", url, width=SIZE[0], height=SIZE[1], min_size=SMALLEST,
                                    background_color="#FAFAF7", text_select=True)
     server.SHELL["choose"] = lambda kind: choose(window, kind)
@@ -146,7 +148,10 @@ def main(place=None):
 
     def loaded():
         colour_title_bar(window)
-        take_drops(window)
+        try:
+            take_drops(window)
+        except Exception as err:                        # the page still works: Pick a file and paste a link
+            print(f"Drops not taken: {err.__class__.__name__}: {err}", flush=True)
     window.events.loaded += loaded
     threading.Thread(target=watch_updates, args=(window,), daemon=True).start()
     icon = updates.app_folder() / "live-album.ico"

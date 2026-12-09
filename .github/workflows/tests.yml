@@ -1,6 +1,8 @@
 name: tests
 on:
   push:
+    # main only: a pull request's pushes are checked once, by its pull_request run.
+    branches: [main]
     # A push that only changes notes, handoffs or mockups starts nothing.
     paths-ignore: ['**/*.md', 'mockups/**', 'handoff/**', 'notes/**']
   pull_request:

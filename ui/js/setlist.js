@@ -98,12 +98,12 @@ async function stepBack(redo, button) {
 
 function undoPart(job) {
   const undo = el("button", { class: "ring small", type: "button", id: "undo", disabled: !job.undo,
-    title: job.undo ? `Undo ${job.undo} (${keys("⌘Z", "Ctrl+Z")})` : "Nothing to undo yet" }, icon("undo"), "Undo");
+    title: job.undo ? `Undo ${job.undo} (${byMachine("⌘Z", "Ctrl+Z")})` : "Nothing to undo yet" }, icon("undo"), "Undo");
   undo.addEventListener("click", () => stepBack(false, undo));
   const redo = el("button", { class: "ring small", type: "button", id: "redo", disabled: !job.redo,
-    title: job.redo ? `Redo ${job.redo} (${keys("⇧⌘Z", "Ctrl+Y")})` : "Nothing to redo" }, icon("redo"), "Redo");
+    title: job.redo ? `Redo ${job.redo} (${byMachine("⇧⌘Z", "Ctrl+Y")})` : "Nothing to redo" }, icon("redo"), "Redo");
   redo.addEventListener("click", () => stepBack(true, redo));
-  const said = job.undo_note || (job.undo ? `Undo takes back ${job.undo}.` : `Every fix here can be undone, with this button or ${keys("⌘Z", "Ctrl+Z")}.`);
+  const said = job.undo_note || (job.undo ? `Undo takes back ${job.undo}.` : `Every fix here can be undone, with this button or ${byMachine("⌘Z", "Ctrl+Z")}.`);
   const reset = el("button", { class: "ring small", type: "button", id: "reset-cuts",
     title: "Put every cut back where it was first found. Undo takes it back." }, icon("cut"), "Reset all cuts");
   reset.addEventListener("click", () => edit(reset, { do: "reset" }, "Every cut is back where it was first found. Undo takes it back."));

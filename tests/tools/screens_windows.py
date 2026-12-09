@@ -53,7 +53,7 @@ def main(out):
     out.mkdir(parents=True, exist_ok=True)
     show = mc.as_video(mc.build(out / "show", 7, "club")[0], out / "show" / "Club Night (live).mkv", "aac", "160k")
     pythonw = DATA / "venv" / "Scripts" / "pythonw.exe"
-    env = {**os.environ, "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": f"--remote-debugging-port={PORT}"}
+    env = {**os.environ, "LIVEALBUM_DEBUG_PORT": str(PORT)}
     subprocess.Popen([str(pythonw), str(APP / "start.pyw")], cwd=str(APP), env=env)
     for _ in range(240):
         try:

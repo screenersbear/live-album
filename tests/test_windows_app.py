@@ -166,3 +166,13 @@ def test_pickers_use_windows_dialogs(monkeypatch):
     assert winapp.choose(window, "folder") == "C:/Music"
     assert winapp.choose(window, "picture") == "C:/Shows/part 10.mkv"
     assert asked[-1][1]["file_types"] == winapp.PICTURE_TYPES
+
+
+def test_page_names_leave_room_for_the_window():
+    """Windows' window runs its own script in the page (pywebview's evaluate_js), which declares var keys, value
+    and element at the top level. A page-wide let or const with one of those names breaks it, and with it drops."""
+    import re
+    taken = {"keys", "value", "element", "pywebview"}
+    for script in (ROOT / "ui" / "js").glob("*.js"):
+        for name in re.findall(r"^(?:let|const|class)\s+([A-Za-z_$][\w$]*)", script.read_text(), re.M):
+            assert name not in taken, f"{script.name} declares {name}, which the Windows window needs"
