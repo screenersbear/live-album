@@ -3,3 +3,4 @@ mutagen>=1.47
 yt-dlp[default]>=2025.1.1
 ai-edge-litert>=1.2
 faster-whisper>=1.0
+pywebview>=5.3; sys_platform == "win32"

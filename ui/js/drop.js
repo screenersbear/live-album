@@ -172,7 +172,7 @@ function chooseScreen(job) {
     list);
 }
 
-/* Drops: the Mac window hands over the file's path. A dragged link works anywhere. */
+/* Drops: the Mac or Windows window hands over the file's path. A dragged link works anywhere. */
 window.liveAlbumDrop = (dropped) => {
   const list = [].concat(dropped).filter(Boolean);
   if (!(LA.screen === "drop" || LA.screen === "done" || LA.screen === "failed")) {
@@ -197,7 +197,8 @@ document.addEventListener("drop", (e) => {
   const link = e.dataTransfer.getData("text/uri-list") || e.dataTransfer.getData("text/plain");
   const links = (link || "").split("\n").map((x) => x.trim()).filter((x) => /^https?:\/\//i.test(x));
   if (links.length) { window.liveAlbumDrop(links); return; }
-  if (e.dataTransfer.files.length) stamp("Drop the file on the Live Album window, or use Pick a file.", true);
+  // On Windows the window itself hands over a dropped file's path (winapp.py), right after this.
+  if (e.dataTransfer.files.length && !ON_PC) stamp("Drop the file on the Live Album window, or use Pick a file.", true);
 });
 
 const STEPS = [
@@ -224,7 +225,7 @@ function workingScreen(job) {
     words = wording[id] || words;
     const i = order.indexOf(id);
     const state = at < 0 ? "dot" : i < at ? "check" : i === at ? "half" : "dot";
-    const said = state === "check" ? "Done" : state === "half" ? (job.stage === "cool" ? "Paused, Mac is hot" : "Working") : "Waiting";
+    const said = state === "check" ? "Done" : state === "half" ? (job.stage === "cool" ? `Paused, ${MACHINE} is hot` : "Working") : "Waiting";
     return el("li", { class: state === "half" ? "now" : "" }, icon(state), el("span", {}, words),
       el("span", { class: "state" }, said));
   }));

@@ -9,15 +9,23 @@ from . import extract
 from .extract import ffmpeg
 
 
-def safe(name, fallback="Untitled"):
-    """A file or folder name macOS and every player accept."""
-    name = re.sub(r'[\\/:*?"<>|\x00-\x1f]', " ", name or "").strip().strip(".")
-    return re.sub(r"\s{2,}", " ", name)[:120] or fallback
+# Names Windows keeps for itself: a file called "CON" or "aux.flac" can't be made there.
+RESERVED = {"con", "prn", "aux", "nul", *(f"com{n}" for n in range(1, 10)), *(f"lpt{n}" for n in range(1, 10))}
+
+
+def safe(name, fallback="Untitled", most=120):
+    """A file or folder name that macOS, Windows and every player accept, so albums copy between them."""
+    name = re.sub(r'[\\/:*?"<>|\x00-\x1f]', " ", name or "")
+    name = re.sub(r"\s{2,}", " ", name)[:most].strip(" .")
+    if name.split(".")[0].strip().lower() in RESERVED:
+        name = f"{name} (live)"
+    return name or fallback
 
 
 def album_folder(root, meta):
-    artist = safe(meta.get("album_artist") or meta.get("artist"), "Unknown artist")
-    album = safe(meta.get("album"), "Live")
+    # Shorter folder names keep a whole path inside Windows' 260-character limit.
+    artist = safe(meta.get("album_artist") or meta.get("artist"), "Unknown artist", most=60)
+    album = safe(meta.get("album"), "Live", most=70)
     year = (meta.get("date") or "")[:4]
     return Path(root).expanduser() / artist / (f"{album} ({year})" if year and year not in album else album)
 
@@ -101,7 +109,7 @@ def press(job, meta, formats, folder, progress=None, should_stop=None, gain=None
             if should_stop and should_stop():
                 raise InterruptedError()
             ext = {"flac": "flac", "mp3": "mp3"}.get(fmt) or formats["original"]["ext"]
-            path = sub / f"{t['disc_number']:02d} {safe(t['title'])}.{ext}"
+            path = sub / f"{t['disc_number']:02d} {safe(t['title'], most=80)}.{ext}"
             if fmt == "flac":
                 flac(job["master"], t, path, formats["flac"], gain)
             elif fmt == "mp3":

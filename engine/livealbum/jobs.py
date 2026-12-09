@@ -5,6 +5,7 @@ fetch (links) → join (several parts) or copy (one) → listen → cuts → cov
 press → tags → check → done.
 """
 import copy
+import os
 import json
 import shutil
 import sys
@@ -17,6 +18,7 @@ from .problems import Plain, words_for
 from . import reflow, setlist_import
 from . import album, analyze, cover, edits, export, fades, fetch, habits, projects, joins, level, probe, quality, settings, setlist, tags, thermal, verify
 
+MACHINE = "PC" if os.name == "nt" else "Mac"
 STAGE_WORDS = {
     "read": "Reading the link",
     "choose": "One album, or one per video?",
@@ -25,7 +27,7 @@ STAGE_WORDS = {
     "copy": "Making a working copy of every sample",
     "listen": "Listening for songs, talk and crowd",
     "cuts": "Placing each cut between songs",
-    "words": "Writing down what's said between songs, on this Mac",
+    "words": f"Writing down what's said between songs, on this {MACHINE}",
     "covers": "Taking cover shots from the video",
     "setlist": "Ready for you",
     "press": "Pressing the files",
@@ -34,7 +36,7 @@ STAGE_WORDS = {
     "done": "Done",
     "failed": "Stopped with a problem",
     "stopped": "Stopped",
-    "cool": "Paused while the Mac cools down",
+    "cool": f"Paused while the {MACHINE} cools down",
 }
 
 

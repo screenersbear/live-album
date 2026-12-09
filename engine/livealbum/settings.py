@@ -1,4 +1,5 @@
-"""His saved choices, in ~/Library/Application Support/Live Album/settings.json."""
+"""His saved choices, in ~/Library/Application Support/Live Album/settings.json (on Windows, in
+%LOCALAPPDATA%\\Live Album)."""
 import json
 import os
 from pathlib import Path
@@ -19,8 +20,15 @@ DEFAULTS = {
 }
 
 
+def home_folder():
+    """Where the app keeps its settings, shows and models on this computer."""
+    if os.name == "nt":
+        return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData/Local") / "Live Album"
+    return Path.home() / "Library/Application Support/Live Album"
+
+
 def support():
-    folder = Path(os.environ.get("LIVEALBUM_HOME") or Path.home() / "Library/Application Support/Live Album")
+    folder = Path(os.environ.get("LIVEALBUM_HOME") or home_folder())
     folder.mkdir(parents=True, exist_ok=True)
     return folder
 
