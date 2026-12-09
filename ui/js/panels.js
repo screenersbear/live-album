@@ -82,7 +82,7 @@ function settingsPanel(s) {
   const ready = s.words_ready ? "" : " The speech model isn't set up yet: run the update line once.";
   return el("div", {},
     el("div", { class: "set-row" }, el("b", {}, "Albums go to"),
-      el("div", { class: "two" }, el("span", { class: "mono" }, s.output), where)),
+      el("div", { class: "two" }, el("span", { class: "mono" }, folderName(s.output)), where)),
     number("talk_min", "Talking gets its own track after", "Seconds of talking between songs. Shorter talk stays on the end of the song before."),
     el("div", { class: "set-row" }, el("b", {}, "Start with Cut out the talking"),
       el("div", { class: "two" }, el("span", { class: "note" }, "Ticked on each new show. Untick it on the setlist any time."), cut)),

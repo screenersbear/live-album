@@ -16,13 +16,13 @@ function introScreen(s) {
   const steps = el("ol", { class: "intro-steps" }, INTRO_STEPS.map(([name, words], i) =>
     el("li", {}, el("span", { class: "intro-num mono" }, String(i + 1).padStart(2, "0")),
       el("div", {}, el("h3", {}, name), el("p", { class: "soft" }, words)))));
-  const where = el("span", { class: "mono intro-where", id: "intro-where" }, s.output);
+  const where = el("span", { class: "mono intro-where", id: "intro-where" }, folderName(s.output));
   const pick = el("button", { class: "ring", type: "button", id: "intro-pick", disabled: !s.can_pick }, icon("folder"), "Choose a folder");
   pick.addEventListener("click", async () => {
     const out = await act(pick, () => api("/api/choose", { kind: "folder" }));
     if (out && out.picked) {
       const saved = await act(null, () => api("/api/settings", { output: out.picked }), "Albums will go there");
-      if (saved) { LA.settings = { ...LA.settings, ...saved }; where.textContent = saved.output; }
+      if (saved) { LA.settings = { ...LA.settings, ...saved }; where.textContent = folderName(saved.output); }
     } else if (out) stamp("Kept the same folder.");
   });
   const start = el("button", { class: "ring go", type: "button", id: "intro-start" }, "Start");

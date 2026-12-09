@@ -5,6 +5,8 @@ const LA = { job: null, screen: "", draft: {} };
 const ON_PC = new URLSearchParams(location.search).get("host") === "windows";
 const MACHINE = ON_PC ? "PC" : "Mac";
 const byMachine = (mac, pc) => (ON_PC ? pc : mac);
+/* A folder as this computer writes it: on a PC, "~/Music/Live Album" reads "Music\\Live Album" (in his own folder). */
+const folderName = (path) => (ON_PC && path ? path.replace(/^~[\\/]/, "").replace(/\//g, "\\") : path);
 
 async function api(path, body) {
   const options = { headers: { "X-Token": TOKEN } };
