@@ -55,21 +55,26 @@ def main(out):
     pythonw = DATA / "venv" / "Scripts" / "pythonw.exe"
     env = {**os.environ, "LIVEALBUM_DEBUG_PORT": str(PORT)}
     subprocess.Popen([str(pythonw), str(APP / "start.pyw")], cwd=str(APP), env=env)
-    for _ in range(240):
+    seen = []
+    for _ in range(240):                       # wait until the window shows Live Album's page, not just a blank one
         try:
-            urllib.request.urlopen(f"http://127.0.0.1:{PORT}/json/version", timeout=2)
-            break
-        except OSError:
-            time.sleep(1)
+            seen = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{PORT}/json/list", timeout=2).read())
+            if any("host=windows" in t.get("url", "") for t in seen if t.get("type") == "page"):
+                break
+        except (OSError, ValueError):
+            pass
+        time.sleep(1)
+    else:
+        print("The window never showed the page. Seen:", [t.get("url") for t in seen])
+        return 1
     errors = []
     with sync_playwright() as p:
         browser = p.chromium.connect_over_cdp(f"http://127.0.0.1:{PORT}")
         global PAGE
-        for _ in range(120):
-            pages = [pg for c in browser.contexts for pg in c.pages if "host=windows" in pg.url]
-            if pages:
-                break
-            time.sleep(1)
+        pages = [pg for c in browser.contexts for pg in c.pages if "host=windows" in pg.url]
+        if not pages:
+            print("Connected, but the page isn't listed:", [pg.url for c in browser.contexts for pg in c.pages])
+            return 1
         page = PAGE = pages[0]
         page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
         page.on("pageerror", lambda e: errors.append(str(e)))
