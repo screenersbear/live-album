@@ -61,6 +61,17 @@ jobs:
           Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction SilentlyContinue
           pip install playwright pillow
           python tests/tools/screens_windows.py "${{ runner.temp }}\windows-screens"
+      - name: Pictures in the log (for reading where artifacts can't be downloaded)
+        if: always()
+        shell: python
+        run: |
+          import base64, pathlib, os
+          for shot in sorted(pathlib.Path(os.environ["RUNNER_TEMP"], "windows-screens").glob("w*.png")):
+              if shot.stem.endswith("-page"):
+                  continue
+              data = base64.b64encode(shot.read_bytes()).decode()
+              for i in range(0, len(data), 3000):
+                  print(f"SHOT {shot.name} {data[i:i + 3000]}")
       - name: Engine log
         if: always()
         shell: powershell
