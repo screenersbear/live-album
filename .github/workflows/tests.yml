@@ -58,6 +58,7 @@ jobs:
           .\windows\install.ps1
       - name: Open the installed app and walk it
         run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction SilentlyContinue
           pip install playwright pillow
           python tests/tools/screens_windows.py "${{ runner.temp }}\windows-screens"
       - name: Engine log
