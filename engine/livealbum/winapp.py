@@ -109,7 +109,7 @@ def bring_up(window, place=None):
 
 
 def restart_now(window):
-    """Safe to restart into an update: no show open and nothing typed on the first screen. Once it says yes, the
+    """Safe to restart into an update: no show open, no Open panel up and nothing typed on the first screen. Once it says yes, the
     engine is closed to new shows (under the same lock that starts one), so a show can't start in a closing window."""
     try:
         typing = window.evaluate_js("!!(window.liveAlbumHasDraft && window.liveAlbumHasDraft())")
@@ -118,7 +118,7 @@ def restart_now(window):
     if typing:
         return False
     with server.LOCK:
-        if server.STATE["job"] is not None:
+        if server.STATE["job"] is not None or server.STATE["picking"]:
             return False
         server.STATE["closing"] = True
     return True
@@ -135,8 +135,13 @@ def watch_updates(window, look_every=LOOK_EVERY):
         except Exception:
             continue
         if waiting and updates.starter() and restart_now(window):
-            subprocess.Popen([sys.executable, str(updates.starter()), "--after", str(os.getpid())],
-                             cwd=str(updates.app_folder()))
+            try:
+                subprocess.Popen([sys.executable, str(updates.starter()), "--after", str(os.getpid())],
+                                 cwd=str(updates.app_folder()))
+            except Exception:
+                with server.LOCK:
+                    server.STATE["closing"] = False     # couldn't restart: shows can start here again
+                continue
             window.destroy()
             return
 

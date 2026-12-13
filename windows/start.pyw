@@ -98,10 +98,14 @@ def pip_install(version, splash=None):
     command = [python(), "-m", "pip", "install", "--upgrade", "--disable-pip-version-check", "-q",
                "-r", str(requirements)]
     pip = subprocess.Popen(command, creationflags=NO_WINDOW if not sys.stdout else 0)
-    while (code := pip.poll()) is None:
-        if splash:
-            splash("Installing Live Album's new parts")
-        time.sleep(0.2)
+    try:
+        while (code := pip.poll()) is None:
+            if splash:
+                splash("Installing Live Album's new parts")
+            time.sleep(0.2)
+    except KeyboardInterrupt:           # Ctrl+C in the install window stops pip too
+        pip.kill()
+        raise
     if code:
         raise subprocess.CalledProcessError(code, command)
 
@@ -206,13 +210,14 @@ class Splash:
 
 
 def wait_for(pid, most=30):
-    """After an update the old window closes first, so the new one doesn't find it open."""
+    """After an update the old window closes first, so the new one doesn't find it open. False if it's still there."""
     for _ in range(most * 4):
         try:
             os.kill(pid, 0) if os.name != "nt" else _alive_nt(pid)
         except OSError:
-            return
+            return True
         time.sleep(0.25)
+    return False
 
 
 def _alive_nt(pid):
@@ -232,7 +237,7 @@ def main(args):
     (HERE / "versions").mkdir(parents=True, exist_ok=True)
     updating = "--after" in args
     if updating:
-        wait_for(int(args[args.index("--after") + 1]))
+        updating = wait_for(int(args[args.index("--after") + 1]))   # an old window that won't close is brought up
     if "--install" in args:
         install(latest(15))
         return 0

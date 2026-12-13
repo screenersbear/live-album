@@ -52,7 +52,7 @@ function Need($name, $command, $package) {
   $code = $LASTEXITCODE
   Refresh-Path
   if (-not (Get-Command $command -ErrorAction SilentlyContinue)) {
-    throw "$name didn't install (winget said $code). Run this line again; if it stops here twice, tell Claude."
+    throw "$name didn't install, or Windows can't find it yet (winget said $code). Close PowerShell, open a new one and run this line again; if it stops here twice, tell Claude."
   }
   Write-Host "$name installed"
 }

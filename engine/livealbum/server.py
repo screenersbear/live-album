@@ -23,7 +23,8 @@ UI = os.environ.get("LIVEALBUM_UI") or os.path.join(os.path.dirname(__file__), "
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml",
          ".png": "image/png", ".ttf": "font/ttf", ".woff2": "font/woff2", ".jpg": "image/jpeg", ".wav": "audio/wav"}
 TOKEN = os.environ.get("LIVEALBUM_TOKEN") or secrets.token_urlsafe(24)
-STATE = {"job": None, "closing": False}   # closing: restarting into an update, so no show starts
+STATE = {"job": None, "closing": False, "picking": 0}   # closing: restarting into an update, so no show starts;
+#                                                       picking: Open panels up right now
 # What the window that runs the engine can do for it: "choose" (kind -> paths or None), "show" (place -> None).
 SHELL = {}
 LOCK = threading.Lock()
@@ -48,7 +49,13 @@ def job():
 def _choose(kind):
     """The computer's own Open panel, so he never types a path."""
     if SHELL.get("choose"):
-        return SHELL["choose"](kind)
+        with LOCK:
+            STATE["picking"] += 1        # the update restart waits for an open panel
+        try:
+            return SHELL["choose"](kind)
+        finally:
+            with LOCK:
+                STATE["picking"] -= 1
     if platform.system() != "Darwin":
         return None
     prompts = {

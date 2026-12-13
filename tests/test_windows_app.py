@@ -266,7 +266,7 @@ def test_after_an_update_the_new_window_opens(monkeypatch, tmp_path):
     (app / "versions").mkdir(parents=True)
     (app / "current.txt").write_text("d" * 40)
     opened = []
-    monkeypatch.setattr(start, "wait_for", lambda pid, most=30: None)
+    monkeypatch.setattr(start, "wait_for", lambda pid, most=30: True)
     monkeypatch.setattr(start, "latest", lambda: "d" * 40)
     monkeypatch.setattr(start, "bring_up_running", lambda place: True)   # the old window may still be answering
     monkeypatch.setattr(start, "open_window", lambda place: opened.append(place))
@@ -281,3 +281,60 @@ def test_install_line_checks_what_it_installs():
     assert script.count("winget install") == script.count("$code = $LASTEXITCODE")
     tail = script[script.index("check.py"):]
     assert "$Ready = $LASTEXITCODE -eq 0" in tail and "Not ready" in tail   # never "installed" when check.py says no
+
+
+def test_a_failed_restart_opens_the_gate_again(monkeypatch, tmp_path):
+    fake = types.SimpleNamespace(FileDialog=types.SimpleNamespace(OPEN=10, FOLDER=20))
+    monkeypatch.setitem(sys.modules, "webview", fake)
+    from livealbum import server, updates, winapp
+    monkeypatch.setitem(server.STATE, "job", None)
+    monkeypatch.setitem(server.STATE, "closing", False)
+    (tmp_path / "start.pyw").write_text("")
+    monkeypatch.setenv("LIVEALBUM_APP", str(tmp_path))
+    monkeypatch.setattr(updates, "newer", lambda: "b" * 40)
+    sleeps = []
+
+    def sleep(seconds):
+        sleeps.append(seconds)
+        if len(sleeps) > 2:
+            raise StopIteration
+    monkeypatch.setattr(winapp.time, "sleep", sleep)
+
+    def no_start(*a, **k):
+        raise OSError("start.pyw can't run")
+    monkeypatch.setattr(winapp.subprocess, "Popen", no_start)
+    with pytest.raises(StopIteration):
+        winapp.watch_updates(_Page(), look_every=1)
+    assert len(sleeps) == 3                         # it kept looking after the failed restart
+    assert server.STATE["closing"] is False         # and shows can start again
+
+
+def test_no_restart_while_a_picker_is_open(monkeypatch):
+    fake = types.SimpleNamespace(FileDialog=types.SimpleNamespace(OPEN=10, FOLDER=20))
+    monkeypatch.setitem(sys.modules, "webview", fake)
+    from livealbum import server, winapp
+    monkeypatch.setitem(server.STATE, "job", None)
+    monkeypatch.setitem(server.STATE, "closing", False)
+    seen = []
+
+    def choose(kind):
+        seen.append(winapp.restart_now(_Page()))
+        return None
+    monkeypatch.setitem(server.SHELL, "choose", choose)
+    server._post("/api/choose", {"kind": "video"})
+    assert seen == [False]                          # the pick would be lost under a closing window
+    assert server.STATE["closing"] is False
+
+
+def test_an_old_window_that_wont_close_is_brought_up(monkeypatch, tmp_path):
+    app, data = tmp_path / "app", tmp_path / "data"
+    start = load_start(monkeypatch, app, data)
+    (app / "versions").mkdir(parents=True)
+    (app / "current.txt").write_text("d" * 40)
+    opened, brought = [], []
+    monkeypatch.setattr(start, "wait_for", lambda pid, most=30: False)    # still there after the wait
+    monkeypatch.setattr(start, "latest", lambda: "d" * 40)
+    monkeypatch.setattr(start, "bring_up_running", lambda place: brought.append(place) or True)
+    monkeypatch.setattr(start, "open_window", lambda place: opened.append(place))
+    assert start.main(["--after", "123"]) == 0
+    assert brought == [None] and opened == []       # one window, not two
