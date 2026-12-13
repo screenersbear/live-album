@@ -116,3 +116,28 @@ clapping, a room murmur), as Opus, AAC and lossless sources. These need your Mac
     first time, and "Speech model already here" after. On a show where the singer says "this next one is…",
     that line should start the next song (the row says "of talking at the start"). Turn off Wi-Fi and run a show:
     it should still listen to the words.
+44. **Second Look on every build (13 Dec 2026).** His words: "send it to all my current projects including mother
+    and have it apply it to the last build it had or whatever it's currently working on". Second Look now checks
+    each Live Album build against `secondlook.json`: the tests, the Swift window, `scripts/window-check.sh`, a
+    secret check, no call to a model company, no skipped tests, then a fresh look at the change against the rules
+    here (cuts never inside a song, every sample once, nothing worse than the source, nothing leaves the Mac,
+    the sleeve colours). Install it into the app's own Python once:
+    `"$HOME/Library/Application Support/Live Album/venv/bin/pip" install pytest "git+https://github.com/screenersbear/second-look@32d59a6d4af2944e2aeaedb0fadb5f0294b47b87"`.
+    Then, in the repo, check the last build with
+    `echo '{}' | PATH="$HOME/Library/Application Support/Live Album/venv/bin:$PATH" python3 -m secondlook run secondlook.json --card .second-look/report-card.html`
+    (or `{"branch": "...", "base": "main"}` for a branch). The Mac runs the tests, the window check and the Swift
+    check the cloud can't; the card opens in any browser. On the Windows PC the same line with `python` runs the
+    Windows tests. In the cloud, every test passed on build #10 except `test_words_real`, which needs the speech
+    model the cloud can't download: check it passes here.
+    A fresh look at build #10 (the Windows app) found these, to fix in a build of their own once he says yes:
+    - `docs/DESIGN.md` line 27 still says nothing leaves the Mac; it should name the Windows update check (GitHub)
+      and the Python packages it installs. "The window" describes only the Mac, and there is no list of
+      hands-on Windows checks (dropping from Explorer, the pickers, `livealbum://` links, restarting into an update).
+    - `windows/install.ps1` line 30: `py -3.12 ... 2>$null` under `$ErrorActionPreference = "Stop"` can end the
+      script on Windows PowerShell 5.1 when 3.12 isn't there. Lines 47 and 62 never check winget's result, and
+      line 121 ignores check.py's, so it can say "installed" when check.py says "Not ready".
+    - `engine/livealbum/winapp.py` line 120 reads the running show without its lock, so an update restart can
+      stop a show that just started, and drops parts typed on the first screen.
+    - `windows/start.pyw` line 233 can hold the window up to 15 s when the network hangs, and the splash isn't
+      refreshed during a package update; lines 198 to 205 can bring up the old window instead of the new one.
+    - `engine/livealbum/updates.py` lines 40 and 49: the notes say "None when GitHub can't be reached" but it raises.

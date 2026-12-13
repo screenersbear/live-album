@@ -5,3 +5,6 @@ tests/clips/
 build/
 *.app
 .DS_Store
+
+# Second Look: its report card (never in git)
+.second-look/

@@ -187,3 +187,4 @@ and the app works the same.
 - `tests/` the three checks: cuts, quality, full run, plus the brain notes. `python3 -m pytest tests/`.
   Test shows are built from free recordings downloaded on first run. Tests pause while the Mac runs hot.
 - `docs/DESIGN.md` how it works. `docs/mac-next.md` what only a Mac can check.
+- `secondlook.json` Second Look's check set: every build is checked against it before it merges (docs/mac-next.md, item 44).
