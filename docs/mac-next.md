@@ -120,15 +120,17 @@ clapping, a room murmur), as Opus, AAC and lossless sources. These need your Mac
     and have it apply it to the last build it had or whatever it's currently working on". Second Look now checks
     each Live Album build against `secondlook.json`: the tests, the Swift window, `scripts/window-check.sh`, a
     secret check, no call to a model company, no skipped tests, then a fresh look at the change against the rules
-    here (cuts never inside a song, every sample once, nothing worse than the source, nothing leaves the Mac,
-    the sleeve colours). Install it into the app's own Python once:
-    `"$HOME/Library/Application Support/Live Album/venv/bin/pip" install pytest "git+https://github.com/screenersbear/second-look@32d59a6d4af2944e2aeaedb0fadb5f0294b47b87"`.
+    here (cuts never inside a song, every sample once, nothing worse than the source, nothing new leaves the
+    computer, the sleeve colours). Install it into the app's own Python once:
+    `"$HOME/Library/Application Support/Live Album/venv/bin/python" -m pip install pytest "git+https://github.com/screenersbear/second-look@32d59a6d4af2944e2aeaedb0fadb5f0294b47b87"`.
     Then, in the repo, check the last build with
-    `echo '{}' | PATH="$HOME/Library/Application Support/Live Album/venv/bin:$PATH" python3 -m secondlook run secondlook.json --card .second-look/report-card.html`
-    (or `{"branch": "...", "base": "main"}` for a branch). The Mac runs the tests, the window check and the Swift
-    check the cloud can't; the card opens in any browser. On the Windows PC the same line with `python` runs the
-    Windows tests. In the cloud, every test passed on build #10 except `test_words_real`, which needs the speech
-    model the cloud can't download: check it passes here.
+    `echo '{}' | PATH="$HOME/Library/Application Support/Live Album/venv/bin:$PATH" python -m secondlook run secondlook.json --card .second-look/report-card.html`
+    (or `{"branch": "...", "base": "main"}` for a branch). The Mac runs everything: the tests, the Swift check and
+    the window check the cloud can't. On the Windows PC (PowerShell, in the repo) the tests run the same way:
+    `& "$env:LOCALAPPDATA\Live Album\venv\Scripts\python.exe" -m pip install pytest "git+https://github.com/screenersbear/second-look@32d59a6d4af2944e2aeaedb0fadb5f0294b47b87"`
+    once, then `$env:PATH = "$env:LOCALAPPDATA\Live Album\venv\Scripts;$env:PATH"; '{}' | python -m secondlook run secondlook.json`;
+    there the Mac's two checks stay unchecked, so a build is shipped from the Mac. In the cloud, every test passed on
+    build #10 except `test_words_real`, which needs the speech model the cloud can't download: check it passes here.
     A fresh look at build #10 (the Windows app) found these, to fix in a build of their own once he says yes:
     - `docs/DESIGN.md` line 27 still says nothing leaves the Mac; it should name the Windows update check (GitHub)
       and the Python packages it installs. "The window" describes only the Mac, and there is no list of

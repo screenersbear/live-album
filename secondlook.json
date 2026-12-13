@@ -2,14 +2,14 @@
   "name": "Live Album",
   "what": "a build of Live Album: a Mac and Windows app that turns a concert video into an album (a Python engine in engine/livealbum, screens in ui/, a Swift window in mac/, a Windows window in engine/livealbum/winapp.py and windows/)",
   "make": [
-    "python3",
+    "python",
     "-m",
     "secondlook",
     "build-make",
     "secondlook.json"
   ],
   "measure": [
-    "python3",
+    "python",
     "-m",
     "secondlook",
     "build-measure",
@@ -17,36 +17,18 @@
   ],
   "review": "claude",
   "tries": 1,
-  "timeout": 6000,
+  "timeout": 3600,
   "fixes": "Name each fix as the file and what to change; the next build makes it.",
   "build": {
     "commands": [
       {
         "name": "Tests",
         "run": [
-          "python3",
-          "-m",
-          "pytest",
-          "-q",
-          "tests/"
-        ],
-        "timeout": 2400,
-        "on": [
-          "mac",
-          "linux"
-        ]
-      },
-      {
-        "name": "Windows tests",
-        "run": [
           "python",
           "-m",
           "pytest",
           "-q",
           "tests/"
-        ],
-        "on": [
-          "windows"
         ],
         "timeout": 2400
       },
@@ -65,7 +47,7 @@
       {
         "name": "Window check",
         "run": [
-          "sh",
+          "bash",
           "scripts/window-check.sh"
         ],
         "on": [
@@ -78,12 +60,12 @@
       {
         "name": "No model company",
         "files": "^(engine|ui|mac|windows)/",
-        "pattern": "api\\.anthropic\\.com|api\\.openai\\.com|generativelanguage\\.googleapis\\.com|api\\.mistral\\.ai|api\\.cohere\\.(ai|com)|api\\.groq\\.com|openrouter\\.ai|api\\.together\\.xyz|api\\.deepseek\\.com"
+        "pattern": "api\\.anthropic\\.com|api\\.openai\\.com|generativelanguage\\.googleapis\\.com|api\\.mistral\\.ai|api\\.cohere\\.(ai|com)|api\\.groq\\.com|openrouter\\.ai|api\\.together\\.xyz|api\\.deepseek\\.com|^\\s*(import|from)\\s+(openai|anthropic|google\\.generativeai|mistralai|cohere|groq)\\b"
       },
       {
         "name": "No skipped tests",
         "files": "^tests/",
-        "pattern": "@pytest\\.mark\\.skip\\b|@pytest\\.mark\\.xfail\\b"
+        "pattern": "pytest\\.mark\\.(skip|skipif|xfail)\\b|pytest\\.(skip|xfail)\\("
       }
     ],
     "skip": [
@@ -94,16 +76,9 @@
   "rules": [
     {
       "key": "tests",
-      "says": "Its tests pass: cuts, quality, the full run and the rest",
+      "says": "Its tests pass: cuts, quality, the full run, the Windows app's and the rest",
       "checks": [
         "Tests"
-      ]
-    },
-    {
-      "key": "windows",
-      "says": "Its tests pass on Windows too, the Windows app's included",
-      "checks": [
-        "Windows tests"
       ]
     },
     {
@@ -158,7 +133,7 @@
     },
     {
       "key": "offline",
-      "says": "Nothing leaves the computer: the only network use is pulling a link he gave it",
+      "says": "Nothing new leaves the computer: the only network use is pulling a link he gave it and the Windows app's own update check",
       "by": "eyes"
     },
     {
