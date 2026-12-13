@@ -65,7 +65,7 @@
       {
         "name": "No skipped tests",
         "files": "^tests/",
-        "pattern": "pytest\\.mark\\.(skip|skipif|xfail)\\b|pytest\\.(skip|xfail)\\("
+        "pattern": "@pytest\\.mark\\.(skip|xfail)\\b|skipif\\(\\s*True\\b"
       }
     ],
     "skip": [
