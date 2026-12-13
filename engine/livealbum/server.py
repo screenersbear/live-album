@@ -23,10 +23,11 @@ UI = os.environ.get("LIVEALBUM_UI") or os.path.join(os.path.dirname(__file__), "
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml",
          ".png": "image/png", ".ttf": "font/ttf", ".woff2": "font/woff2", ".jpg": "image/jpeg", ".wav": "audio/wav"}
 TOKEN = os.environ.get("LIVEALBUM_TOKEN") or secrets.token_urlsafe(24)
-STATE = {"job": None}
+STATE = {"job": None, "closing": False}   # closing: restarting into an update, so no show starts
 # What the window that runs the engine can do for it: "choose" (kind -> paths or None), "show" (place -> None).
 SHELL = {}
 LOCK = threading.Lock()
+RESTARTING = "Live Album is restarting into its new version. Try again in a moment."
 BRAIN = None
 
 
@@ -88,6 +89,8 @@ def _post(route, body):
                  if isinstance(e, dict) and fetch.looks_like_link(str(e.get("url", "")))]
         info = body.get("queue_info") if isinstance(body.get("queue_info"), dict) else {}
         with LOCK:
+            if STATE["closing"]:
+                raise ValueError(RESTARTING)
             if STATE["job"] and STATE["job"].stage not in ("setlist", "done", "failed", "stopped"):
                 STATE["job"].stop()
             typed = str(body.get("setlist") or "")[:20000].strip()
@@ -133,6 +136,8 @@ def _post(route, body):
         return job().view()
     if route == "/api/project/open":
         with LOCK:
+            if STATE["closing"]:
+                raise ValueError(RESTARTING)
             if STATE["job"] and STATE["job"].stage not in ("setlist", "done", "failed", "stopped"):
                 STATE["job"].stop()
             STATE["job"] = jobs.Job.reopen(str(body.get("id", "")), settings.support(), brain())

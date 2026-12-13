@@ -39,8 +39,11 @@ def latest(timeout=15):
     """The newest version's id on GitHub, or None when GitHub can't be reached."""
     request = urllib.request.Request(f"https://api.github.com/repos/{REPO}/commits/{follows()}",
                                      headers={"Accept": "application/vnd.github.sha", "User-Agent": "live-album"})
-    with urllib.request.urlopen(request, timeout=timeout) as answer:
-        sha = answer.read().decode().strip()
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as answer:
+            sha = answer.read().decode().strip()
+    except (OSError, ValueError):       # no internet, GitHub busy or a bad answer
+        return None
     return sha if len(sha) == 40 else None
 
 

@@ -27,8 +27,12 @@ function Find-Python {
   }
   $py = Get-Command py -ErrorAction SilentlyContinue
   if ($py) {
-    $found = & py -3.12 -c "import sys; print(sys.executable)" 2>$null
-    if ($LASTEXITCODE -eq 0 -and $found) { return $found.Trim() }
+    # Windows PowerShell 5.1 turns a native program's error output into a stopping error under "Stop", so a
+    # missing 3.12 would end the script here instead of moving on to install it.
+    $saved = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    try { $found = & py -3.12 -c "import sys; print(sys.executable)" 2>$null } catch { $found = $null }
+    finally { $ErrorActionPreference = $saved }
+    if ($LASTEXITCODE -eq 0 -and $found) { return "$found".Trim() }
   }
   $python = Get-Command python -ErrorAction SilentlyContinue
   if ($python -and $python.Source -notlike "*WindowsApps*") {
@@ -45,7 +49,12 @@ function Need($name, $command, $package) {
   }
   Write-Host "Installing $name"
   winget install --id $package --exact --source winget --silent
+  $code = $LASTEXITCODE
   Refresh-Path
+  if (-not (Get-Command $command -ErrorAction SilentlyContinue)) {
+    throw "$name didn't install (winget said $code). Run this line again; if it stops here twice, tell Claude."
+  }
+  Write-Host "$name installed"
 }
 
 Next "Checking ffmpeg and deno (yt-dlp needs deno for YouTube)"
@@ -60,8 +69,10 @@ if (-not $Python) {
     throw "winget (Windows' own installer) isn't here. Install 'App Installer' from the Microsoft Store, then run this line again."
   }
   winget install --id Python.Python.3.12 --exact --source winget --scope user --silent
+  $code = $LASTEXITCODE
   Refresh-Path
   $Python = Find-Python
+  if (-not $Python) { throw "Python 3.12 didn't install (winget said $code). Run this line again; if it stops here twice, tell Claude." }
 }
 if (-not $Python) { throw "Python 3.12 didn't install. Run this line again; if it stops here twice, tell Claude." }
 Write-Host "Python: $Python"
@@ -119,5 +130,10 @@ Set-ItemProperty -Path $Key -Name "URL Protocol" -Value ""
 Set-ItemProperty -Path "$Key\shell\open\command" -Name "(default)" -Value "`"$Pythonw`" `"$Start`" `"%1`""
 
 & $VenvPy (Join-Path $App "versions\$Current\windows\check.py")
+$Ready = $LASTEXITCODE -eq 0
 if ($env:LIVEALBUM_NO_OPEN -ne "1") { Start-Process -FilePath $Pythonw -ArgumentList "`"$Start`"" -WorkingDirectory $App }
-Write-Host "`nLive Album is installed and opening. It's in the Start menu and on the desktop, and it keeps itself up to date." -ForegroundColor Green
+if ($Ready) {
+  Write-Host "`nLive Album is installed and opening. It's in the Start menu and on the desktop, and it keeps itself up to date." -ForegroundColor Green
+} else {
+  Write-Host "`nLive Album is installed, but not everything is ready: see the 'Not ready' line above. Run this line again; if it says the same twice, tell Claude." -ForegroundColor Yellow
+}

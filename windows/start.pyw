@@ -52,8 +52,10 @@ def fetch(url, timeout=60, accept=None):
         return answer.read()
 
 
-def latest():
-    sha = fetch(f"https://api.github.com/repos/{REPO}/commits/{read('follow.txt', 'main')}", 15,
+def latest(timeout=5):
+    """The newest version's id. Opening waits a few seconds at most on a hung network; the window's own look later
+    catches anything missed."""
+    sha = fetch(f"https://api.github.com/repos/{REPO}/commits/{read('follow.txt', 'main')}", timeout,
                 "application/vnd.github.sha").decode().strip()
     if len(sha) != 40:
         raise ValueError("GitHub didn't give a version")
@@ -89,11 +91,19 @@ def python(windowless=False):
     return str(folder / name) if (folder / name).exists() else sys.executable
 
 
-def pip_install(version):
+def pip_install(version, splash=None):
+    """Install the version's Python parts. The note is redrawn while pip works, so Windows never calls it stuck."""
     requirements = version / "engine" / "requirements.txt"
     log("Installing Live Album's Python parts (a few minutes the first time)")
-    subprocess.run([python(), "-m", "pip", "install", "--upgrade", "--disable-pip-version-check", "-q",
-                    "-r", str(requirements)], check=True, creationflags=NO_WINDOW if not sys.stdout else 0)
+    command = [python(), "-m", "pip", "install", "--upgrade", "--disable-pip-version-check", "-q",
+               "-r", str(requirements)]
+    pip = subprocess.Popen(command, creationflags=NO_WINDOW if not sys.stdout else 0)
+    while (code := pip.poll()) is None:
+        if splash:
+            splash("Installing Live Album's new parts")
+        time.sleep(0.2)
+    if code:
+        raise subprocess.CalledProcessError(code, command)
 
 
 def install(sha, splash=None):
@@ -115,7 +125,7 @@ def install(sha, splash=None):
     same = (old / "engine/requirements.txt").exists() and \
         (old / "engine/requirements.txt").read_bytes() == (target / "engine/requirements.txt").read_bytes()
     if not same or read("parts.txt") != "ok":          # changed, or never installed here
-        pip_install(target)
+        pip_install(target, splash)
         (HERE / "parts.txt").write_text("ok", encoding="utf-8")
     for name in ("start.pyw", "live-album.ico"):
         if (target / "windows" / name).exists():
@@ -220,13 +230,14 @@ def _alive_nt(pid):
 def main(args):
     DATA.mkdir(parents=True, exist_ok=True)
     (HERE / "versions").mkdir(parents=True, exist_ok=True)
-    if "--after" in args:
+    updating = "--after" in args
+    if updating:
         wait_for(int(args[args.index("--after") + 1]))
     if "--install" in args:
-        install(latest())
+        install(latest(15))
         return 0
     place = place_from(args)
-    if bring_up_running(place):
+    if not updating and bring_up_running(place):     # after an update the old window is closing: open the new one
         return 0
     splash = Splash()
     try:

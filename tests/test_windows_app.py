@@ -10,6 +10,8 @@ import types
 import zipfile
 from pathlib import Path
 
+import subprocess
+
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -64,7 +66,7 @@ def test_update_installs_and_keeps_two(monkeypatch, tmp_path):
     shas = ["a" * 40, "b" * 40, "c" * 40]
     zips = {sha: fake_zip(sha, "numpy\n" if sha != "c" * 40 else "numpy\nmutagen\n") for sha in shas}
     monkeypatch.setattr(start, "fetch", lambda url, *a, **k: zips[url.rsplit("/", 1)[-1]])
-    monkeypatch.setattr(start, "pip_install", lambda version: installs.append(version.name))
+    monkeypatch.setattr(start, "pip_install", lambda version, splash=None: installs.append(version.name))
 
     start.install(shas[0])
     assert start.read("current.txt") == shas[0]
@@ -176,3 +178,106 @@ def test_page_names_leave_room_for_the_window():
     for script in (ROOT / "ui" / "js").glob("*.js"):
         for name in re.findall(r"^(?:let|const|class)\s+([A-Za-z_$][\w$]*)", script.read_text(), re.M):
             assert name not in taken, f"{script.name} declares {name}, which the Windows window needs"
+
+
+def test_no_github_means_no_newer_version(monkeypatch):
+    import urllib.request
+    from livealbum import updates
+
+    def offline(*a, **k):
+        raise OSError("no internet")
+    monkeypatch.setattr(urllib.request, "urlopen", offline)
+    assert updates.latest() is None                 # as its notes say: None when GitHub can't be reached
+
+
+class _Page:
+    def __init__(self, typing=False, broken=False):
+        self.typing, self.broken, self.asked = typing, broken, []
+
+    def evaluate_js(self, script):
+        self.asked.append(script)
+        if self.broken:
+            raise RuntimeError("page not ready")
+        return self.typing
+
+
+def test_update_restart_waits_for_a_show_and_for_typing(monkeypatch):
+    fake = types.SimpleNamespace(FileDialog=types.SimpleNamespace(OPEN=10, FOLDER=20))
+    monkeypatch.setitem(sys.modules, "webview", fake)
+    from livealbum import server, winapp
+    monkeypatch.setitem(server.STATE, "job", None)
+    monkeypatch.setitem(server.STATE, "closing", False)
+    assert winapp.restart_now(_Page(typing=True)) is False        # parts or a setlist typed on the first screen
+    assert winapp.restart_now(_Page(broken=True)) is False        # can't tell: wait
+    assert server.STATE["closing"] is False
+    monkeypatch.setitem(server.STATE, "job", object())
+    assert winapp.restart_now(_Page()) is False                   # a show is open
+    monkeypatch.setitem(server.STATE, "job", None)
+    page = _Page()
+    assert winapp.restart_now(page) is True
+    assert "liveAlbumHasDraft" in page.asked[-1]
+    assert server.STATE["closing"] is True                        # from now on no show can start in this window
+    with pytest.raises(ValueError, match="restarting"):
+        server._post("/api/start", {"sources": ["https://example.com/show"]})
+    with pytest.raises(ValueError, match="restarting"):
+        server._post("/api/project/open", {"id": "x"})
+    assert server.STATE["job"] is None
+
+
+def test_the_page_says_when_parts_are_typed():
+    drop = (ROOT / "ui" / "js" / "drop.js").read_text(encoding="utf-8")
+    assert "window.liveAlbumHasDraft" in drop
+
+
+def test_opening_never_waits_long_for_github(monkeypatch, tmp_path):
+    start = load_start(monkeypatch, tmp_path / "app", tmp_path / "data")
+    asked = []
+    monkeypatch.setattr(start, "fetch", lambda url, timeout=60, accept=None: asked.append(timeout) or b"a" * 40)
+    assert start.latest() == "a" * 40
+    assert asked and asked[-1] <= 5                 # a hung network holds the window back a few seconds at most
+
+
+def test_the_note_stays_alive_while_parts_install(monkeypatch, tmp_path):
+    start = load_start(monkeypatch, tmp_path / "app", tmp_path / "data")
+    (tmp_path / "data").mkdir()
+    answers = iter([None, None, None, 0])
+
+    class Pip:
+        def __init__(self, *a, **k):
+            pass
+
+        def poll(self):
+            return next(answers)
+    monkeypatch.setattr(start.subprocess, "Popen", Pip)
+    monkeypatch.setattr(start.time, "sleep", lambda s: None)
+    said = []
+    start.pip_install(tmp_path, said.append)
+    assert len(said) >= 3                           # the note is redrawn while pip works, so it never hangs
+    assert all("Live Album" in words for words in said)
+
+    answers = iter([None, 1])
+    with pytest.raises(subprocess.CalledProcessError):
+        start.pip_install(tmp_path, said.append)
+
+
+def test_after_an_update_the_new_window_opens(monkeypatch, tmp_path):
+    app, data = tmp_path / "app", tmp_path / "data"
+    start = load_start(monkeypatch, app, data)
+    (app / "versions").mkdir(parents=True)
+    (app / "current.txt").write_text("d" * 40)
+    opened = []
+    monkeypatch.setattr(start, "wait_for", lambda pid, most=30: None)
+    monkeypatch.setattr(start, "latest", lambda: "d" * 40)
+    monkeypatch.setattr(start, "bring_up_running", lambda place: True)   # the old window may still be answering
+    monkeypatch.setattr(start, "open_window", lambda place: opened.append(place))
+    assert start.main(["--after", "123"]) == 0
+    assert opened == [None]
+
+
+def test_install_line_checks_what_it_installs():
+    script = (ROOT / "windows" / "install.ps1").read_text(encoding="utf-8")
+    finding = script[script.index("function Find-Python"):script.index("function Need")]
+    assert '$ErrorActionPreference = "Continue"' in finding     # no 3.12 yet doesn't stop the script on 5.1
+    assert script.count("winget install") == script.count("$code = $LASTEXITCODE")
+    tail = script[script.index("check.py"):]
+    assert "$Ready = $LASTEXITCODE -eq 0" in tail and "Not ready" in tail   # never "installed" when check.py says no

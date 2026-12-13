@@ -18,6 +18,9 @@ async function startWith(source, button) {
 
 /* Several links or files can be one show: a concert split across a few videos, joined in this order. */
 LA.parts = LA.parts || [];
+// The Windows app asks this before it restarts into an update, so parts, a link or a setlist typed here aren't lost.
+window.liveAlbumHasDraft = () => Boolean(LA.parts.length || (LA.startSetlist || "").trim()
+  || ((document.getElementById("link") || {}).value || "").trim());
 const partName = (p) => /^(https?:\/\/|www\.)/i.test(p) ? p.replace(/^https?:\/\/(www\.)?/i, "") : p.split("/").pop();
 
 /* The same video twice is one part: a YouTube video by its id (any link form, Mix or playlist links too),

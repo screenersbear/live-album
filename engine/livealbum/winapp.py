@@ -108,8 +108,25 @@ def bring_up(window, place=None):
         pass
 
 
+def restart_now(window):
+    """Safe to restart into an update: no show open and nothing typed on the first screen. Once it says yes, the
+    engine is closed to new shows (under the same lock that starts one), so a show can't start in a closing window."""
+    try:
+        typing = window.evaluate_js("!!(window.liveAlbumHasDraft && window.liveAlbumHasDraft())")
+    except Exception:
+        return False                    # can't tell: wait
+    if typing:
+        return False
+    with server.LOCK:
+        if server.STATE["job"] is not None:
+            return False
+        server.STATE["closing"] = True
+    return True
+
+
 def watch_updates(window, look_every=LOOK_EVERY):
-    """Every few hours: is there a newer Live Album? Once no show is open, restart into it (start.pyw installs it)."""
+    """Every few hours: is there a newer Live Album? Once no show is open and nothing is typed, restart into it
+    (start.pyw installs it)."""
     waiting = False
     while True:
         time.sleep(60 if waiting else look_every)
@@ -117,7 +134,7 @@ def watch_updates(window, look_every=LOOK_EVERY):
             waiting = waiting or updates.newer() is not None
         except Exception:
             continue
-        if waiting and server.STATE["job"] is None and updates.starter():
+        if waiting and updates.starter() and restart_now(window):
             subprocess.Popen([sys.executable, str(updates.starter()), "--after", str(os.getpid())],
                              cwd=str(updates.app_folder()))
             window.destroy()
