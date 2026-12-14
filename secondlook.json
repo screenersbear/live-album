@@ -1,0 +1,155 @@
+{
+  "name": "Live Album",
+  "what": "a build of Live Album: a Mac and Windows app that turns a concert video into an album (a Python engine in engine/livealbum, screens in ui/, a Swift window in mac/, a Windows window in engine/livealbum/winapp.py and windows/)",
+  "make": [
+    "python",
+    "-m",
+    "secondlook",
+    "build-make",
+    "secondlook.json"
+  ],
+  "measure": [
+    "python",
+    "-m",
+    "secondlook",
+    "build-measure",
+    "secondlook.json"
+  ],
+  "review": "claude",
+  "tries": 1,
+  "timeout": 3600,
+  "fixes": "Name each fix as the file and what to change; the next build makes it.",
+  "build": {
+    "commands": [
+      {
+        "name": "Tests",
+        "run": [
+          "python",
+          "-m",
+          "pytest",
+          "-q",
+          "tests/"
+        ],
+        "timeout": 2400
+      },
+      {
+        "name": "Mac app",
+        "run": [
+          "sh",
+          "-c",
+          "swiftc -typecheck -swift-version 5 -parse-as-library mac/LiveAlbum.swift mac/window/*.swift"
+        ],
+        "on": [
+          "mac"
+        ],
+        "timeout": 600
+      },
+      {
+        "name": "Window check",
+        "run": [
+          "bash",
+          "scripts/window-check.sh"
+        ],
+        "on": [
+          "mac"
+        ],
+        "timeout": 600
+      }
+    ],
+    "watch": [
+      {
+        "name": "No model company",
+        "files": "^(engine|ui|mac|windows)/",
+        "pattern": "api\\.anthropic\\.com|api\\.openai\\.com|generativelanguage\\.googleapis\\.com|api\\.mistral\\.ai|api\\.cohere\\.(ai|com)|api\\.groq\\.com|openrouter\\.ai|api\\.together\\.xyz|api\\.deepseek\\.com|^\\s*(import|from)\\s+(openai|anthropic|google\\.generativeai|mistralai|cohere|groq)\\b"
+      },
+      {
+        "name": "No skipped tests",
+        "files": "^tests/",
+        "pattern": "@pytest\\.mark\\.(skip|xfail)\\b|skipif\\(\\s*True\\b"
+      }
+    ],
+    "skip": [
+      "^tests/clips/",
+      "\\.svg$"
+    ]
+  },
+  "rules": [
+    {
+      "key": "tests",
+      "says": "Its tests pass: cuts, quality, the full run, the Windows app's and the rest",
+      "checks": [
+        "Tests"
+      ]
+    },
+    {
+      "key": "mac",
+      "says": "The Mac app's Swift still type-checks",
+      "checks": [
+        "Mac app"
+      ]
+    },
+    {
+      "key": "window",
+      "says": "The window check passes on a Mac (nothing under the buttons, shrink and grow, compact and back, no frame in full screen)",
+      "checks": [
+        "Window check"
+      ]
+    },
+    {
+      "key": "private",
+      "says": "Nothing private is added (passwords, keys, client or personal details)",
+      "checks": [
+        "Secret check"
+      ]
+    },
+    {
+      "key": "local",
+      "says": "No call to a model company",
+      "checks": [
+        "No model company"
+      ]
+    },
+    {
+      "key": "skips",
+      "says": "No test is skipped or marked to fail",
+      "checks": [
+        "No skipped tests"
+      ]
+    },
+    {
+      "key": "asked",
+      "says": "The change does what its build asked for, and nothing it didn't",
+      "by": "eyes"
+    },
+    {
+      "key": "cuts",
+      "says": "A cut never lands inside a song, and every sample of the show is in exactly one track: none lost, none doubled",
+      "by": "eyes"
+    },
+    {
+      "key": "sound",
+      "says": "No file is ever worse than the source: no EQ, compression or noise removal, no resampling down",
+      "by": "eyes"
+    },
+    {
+      "key": "offline",
+      "says": "Nothing new leaves the computer: the only network use is pulling a link he gave it and the Windows app's own update check",
+      "by": "eyes"
+    },
+    {
+      "key": "docs",
+      "says": "README.md and docs/DESIGN.md say what changed, and anything only a Mac can check is in docs/mac-next.md",
+      "by": "eyes"
+    },
+    {
+      "key": "look",
+      "says": "Anything new on screen keeps the bootleg sleeve: print green leads, mango only as a fill (never text on paper), ink and paper, words at 4.5:1",
+      "by": "eyes"
+    },
+    {
+      "key": "safety",
+      "says": "No test was weakened, deleted or skipped",
+      "by": "eyes"
+    }
+  ]
+}
