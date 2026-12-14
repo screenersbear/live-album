@@ -24,11 +24,13 @@
 - A cut never lands inside a song. When the app isn't sure, it says "Hear where … ends and … starts" rather than guess.
 - Every sample of the show is in exactly one track: none lost, none doubled.
 - No file is ever worse than the source.
-- Nothing leaves the Mac. The only network use is pulling a link he gave it.
+- Nothing about a show leaves the computer. The network is used only to pull a link he gave it, to fetch the free
+  speech model once, and on Windows to install the free tools and Python parts (winget, pip) and to ask GitHub
+  every few hours whether there's a newer Live Album (`engine/livealbum/updates.py`, `windows/start.pyw`).
 
 ## The window
 
-The Swift shell (`mac/LiveAlbum.swift`) starts the engine, reads its one-time address and shows the screens
+**On the Mac.** The Swift shell (`mac/LiveAlbum.swift`) starts the engine, reads its one-time address and shows the screens
 in a web view. Every request carries a secret token, and the server only listens on this Mac.
 
 **Its own window (windowed mode, Starky 2026-11-29).** Out of full screen the Mac draws no frame: the window is
@@ -45,6 +47,17 @@ frame; the bar waits in the Mac's title bar and comes down with the menu bar. Th
 (Minimise ⌘M, Small Window ⌥⌘S, Full Screen ⌃⌘F). Checks: `tests/test_frame_window.py` (the frame page) and
 `scripts/window-check.sh` (the real window on a Mac: nothing under the buttons, shrink and grow, compact there and
 back, no frame in full screen).
+
+**On Windows.** `engine/livealbum/winapp.py` opens the same screens in Windows' own web view (pywebview), with
+Windows' own title bar, its own Open panels and Explorer drops. `windows/start.pyw` opens it (or brings up the one
+already open, with the place a `livealbum://` link names), and keeps the app up to date: a newer version is fetched
+into `versions\<id>`, its Python parts installed if they changed, the two newest kept. The open window looks every
+few hours and restarts into a new version only when no show is open and nothing is typed on the first screen.
+Hands-on checks only a Windows PC can do (GitHub's Windows run covers the install and the screens):
+- drop a video from Explorer, and a link from Edge or Chrome's address bar, onto the drop area: both start;
+- the pickers (a show, a cover picture, the albums folder) are Windows' own and give back the right files;
+- a `livealbum://brain` link opens Live Album with For the brain open, or brings up the open window there;
+- after a new version lands, the window restarts into it once nothing is open, and parts typed first are kept.
 
 Screens: drop a show (or its parts), a playlist's one-or-each question, listening, setlist (waveform, cuts, tracks), sleeve (titles, tags, cover, formats),
 pressing, pressed (with the quality check), plus Settings and For the brain panels.
