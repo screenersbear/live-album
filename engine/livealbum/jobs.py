@@ -191,12 +191,17 @@ class Job:
             self._report("setlist", 1.0)
             projects.save(self)
             self._measure_soon()
+            return
         except (fetch.Cancelled, InterruptedError):
-            if not self.restore:
-                self._let_go(self.work)
-            self._report("stopped")
+            pass
         except Exception as error:  # shown to him in plain words, full detail kept in the log
             self._fail(error)
+            return
+        # Out here, not in the except: until it ends, the error holds the mapped listen.wav open, and Windows
+        # won't delete an open file.
+        if not self.restore:
+            self._let_go(self.work)
+        self._report("stopped")
 
     def _typed_setlist(self):
         """His setlist from before it listened, read as the setlist box reads it. If it can't be read, the show
